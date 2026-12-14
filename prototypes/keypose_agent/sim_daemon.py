@@ -37,6 +37,21 @@ MAX_STEPS_PER_KEYPOSE = 160
 GRIPPER_STEPS = 15
 MAX_KEYPOSES = 5
 
+# LIBERO's official per-suite step budgets (vla-eval MAX_STEP_MAPPING).
+BUDGET = {"libero_spatial": 220, "libero_object": 280, "libero_goal": 300, "libero_10": 520, "libero_90": 400}
+
+# RealSense D435-like sensor model. Depth RMS = Z^2 * subpixel / (f * B) (Intel BKM tuning paper), f ~ 447 px at
+# 848 px width (~87 deg HFOV), B = 50 mm; Z-accuracy within +-2% (D400 datasheet). Calibration errors are per-episode.
+F_REAL, BASELINE, W_REAL = 447.0, 0.050, 848
+NOISE = {
+    "none": dict(subpix=0.0, scale_sd=0.0, scale_max=0.0, dropout=0.0, t_sd=0.0, r_sd_deg=0.0, f_sd=0.0, c_sd=0.0,
+                 artifacts=False),
+    "nominal": dict(subpix=0.08, scale_sd=0.007, scale_max=0.02, dropout=0.005, t_sd=0.003, r_sd_deg=0.4,
+                    f_sd=0.003, c_sd=1.0, artifacts=True),
+    "pessimistic": dict(subpix=0.15, scale_sd=0.015, scale_max=0.03, dropout=0.02, t_sd=0.008, r_sd_deg=1.0,
+                        f_sd=0.01, c_sd=3.0, artifacts=True),
+}
+
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Orientation: 4D [pointing_x, pointing_y, pointing_z, rotate_wrist]
@@ -90,8 +105,12 @@ def rot_err_axis_angle(R_target, R_cur):
 # ----------------------------------------------------------------------------------------------------------------------
 
 class Episode:
-    def __init__(self, suite, task_id, init_idx, out, res, wrist_res, max_steps, overlay="full"):
+    def __init__(self, suite, task_id, init_idx, out, res, wrist_res, max_steps, overlay="full", noise="none",
+                 seed=0):
         self.out = out
+        self.noise_level = noise
+        self.nz = NOISE[noise]
+        self.rng = np.random.default_rng(seed)
         self.overlay = overlay  # "full" or "none" (ablation: pixel rulers + query marks only)
         os.makedirs(out, exist_ok=True)
         s = benchmark.get_benchmark_dict()[suite]()
@@ -135,11 +154,41 @@ class Episode:
         self.record_frame()
 
     # -------------------------------------------------------------- sensing ----------------------------------------
-    def images(self):
+    def images(self, true_depth=False):
         rgb = self.obs[f"{AGENT_CAM}_image"][::-1].copy()  # robosuite renders bottom-up; flip to upright
         depth = CU.get_real_depth_map(self.sim, self.obs[f"{AGENT_CAM}_depth"])[::-1, :, 0].astype(np.float64)
         wrist = self.obs[f"{WRIST_CAM}_image"][::-1].copy()
+        if not true_depth and hasattr(self, "depth_scale"):
+            depth = self.corrupt_depth(depth)
         return rgb, depth, wrist
+
+    def depth_sigma(self, Z):
+        """Per-pixel depth noise (m) of the modelled stereo camera at range Z (m)."""
+        return Z ** 2 * self.nz["subpix"] / (F_REAL * BASELINE)
+
+    def corrupt_depth(self, Z):
+        """Stereo-depth artefacts: per-episode scale bias, spatially correlated noise, stereo occlusion shadows left of
+        near objects, flying pixels at depth edges, random dropout. Invalid pixels read 0, as on a RealSense."""
+        nz = self.nz
+        if nz["subpix"] == 0 and not nz["artifacts"]:
+            return Z
+        Zt = Z
+        Z = Z * self.depth_scale
+        n = cv2.GaussianBlur(self.rng.standard_normal(Z.shape), (0, 0), 1.5)
+        Z = Z + self.depth_sigma(Z) * n / n.std()
+        if nz["artifacts"]:
+            lo = cv2.erode(Zt, np.ones((3, 3)))
+            hi = cv2.dilate(Zt, np.ones((3, 3)))
+            edge = (hi - lo) > 0.03
+            a = self.rng.uniform(0, 1, Z.shape)
+            Z = np.where(edge, (lo + a * (hi - lo)) * self.depth_scale, Z)
+            disp = self.K_true[0, 0] * BASELINE / Zt
+            shadow = np.zeros(Z.shape, bool)
+            for k in range(1, 12):
+                shadow[:, :-k] |= (disp[:, k:] - disp[:, :-k]) > k
+            drop = self.rng.uniform(0, 1, Z.shape) < nz["dropout"]
+            Z = np.where(shadow | drop, 0.0, Z)
+        return Z
 
     def tcp(self):
         return self.sim.data.site_xpos[self.site].copy(), self.sim.data.site_xmat[self.site].reshape(3, 3).copy()
@@ -154,20 +203,32 @@ class Episode:
         Table: pose recovered with solvePnP from a square fiducial lying on the table, then cross-checked against a
         RANSAC plane fit on the depth image. In simulation the marker is virtual: its corner pixels are the
         projection of a 10 cm square placed on the table, with 0.5 px Gaussian detection noise."""
-        self.K = CU.get_camera_intrinsic_matrix(self.sim, AGENT_CAM, self.res, self.res)
+        self.K_true = CU.get_camera_intrinsic_matrix(self.sim, AGENT_CAM, self.res, self.res)
         E = CU.get_camera_extrinsic_matrix(self.sim, AGENT_CAM)  # camera->world, OpenCV axes (x right, y down)
-        self.R_wc, self.t_wc = E[:3, :3], E[:3, 3]
+        self.R_true, self.t_true = E[:3, :3].copy(), E[:3, 3].copy()
+        # Believed calibration = truth + per-episode calibration error (intrinsics, hand-eye extrinsics, depth scale).
+        nz, rng = self.nz, self.rng
+        K = self.K_true.copy()
+        K[0, 0] *= 1 + rng.normal(0, nz["f_sd"])
+        K[1, 1] *= 1 + rng.normal(0, nz["f_sd"])
+        K[0, 2] += rng.normal(0, nz["c_sd"] * self.res / W_REAL)
+        K[1, 2] += rng.normal(0, nz["c_sd"] * self.res / W_REAL)
+        self.K = K
+        dR = cv2.Rodrigues(rng.normal(0, np.deg2rad(nz["r_sd_deg"]), 3))[0]
+        self.R_wc = self.R_true @ dR
+        self.t_wc = self.t_true + rng.normal(0, nz["t_sd"], 3)
+        self.depth_scale = 1 + float(np.clip(rng.normal(0, nz["scale_sd"]), -nz["scale_max"], nz["scale_max"]))
+        self.grid_tol = max(0.008, 3 * self.depth_sigma(1.3) + 1.3 * abs(self.depth_scale - 1) + 0.005)
         base = self.sim.data.body_xpos[self.sim.model.body_name2id("robot0_base")].copy()
         self.base_world = base
 
         # --- virtual fiducial + solvePnP ---
-        rng = np.random.default_rng(0)
         table_z_true = self.true_table_top()  # used ONLY to place the virtual marker (and to report the error)
         c = np.array([0.05, 0.10, table_z_true])
         half = 0.05
         corners_m = np.array([[-half, half, 0], [half, half, 0], [half, -half, 0], [-half, -half, 0]], float)
         corners_w = corners_m + c
-        px = self.project(corners_w) + rng.normal(0, 0.5, (4, 2))
+        px = self.project(corners_w, true_cam=True) + rng.normal(0, 0.5, (4, 2))  # where the marker really appears
         ok, rvec, tvec = cv2.solvePnP(corners_m, px, self.K, None, flags=cv2.SOLVEPNP_IPPE_SQUARE)
         R_cm = cv2.Rodrigues(rvec)[0]
         R_wm = self.R_wc @ R_cm
@@ -186,7 +247,7 @@ class Episode:
                 continue
             n = _unit(n)
             d = -n.dot(s[0])
-            inl = np.abs(pts @ n + d) < 0.003
+            inl = np.abs(pts @ n + d) < max(0.003, 2 * self.depth_sigma(1.3))
             if inl.sum() > best_in:
                 best_in, best = inl.sum(), (n, d)
         n_d, d_d = best
@@ -208,6 +269,12 @@ class Episode:
             "depth_ransac_normal": n_d.round(4).tolist(),
             "depth_ransac_inlier_frac": round(best_in / len(pts), 3),
             "true_table_height_world": table_z_true,
+            "noise_level": self.noise_level,
+            "depth_scale_error_pct": round(100 * (self.depth_scale - 1), 2),
+            "extrinsic_err_mm": round(1000 * float(np.linalg.norm(self.t_wc - self.t_true)), 1),
+            "extrinsic_err_deg": round(float(np.degrees(np.linalg.norm(cv2.Rodrigues(self.R_true.T @ self.R_wc)[0]))), 2),
+            "focal_err_pct": round(100 * (self.K[0, 0] / self.K_true[0, 0] - 1), 2),
+            "query_error_mm": self.measure_query_error(),
             "task_origin_world": self.origin.round(4).tolist(),
             "robot_base_in_task": (self.base_world - self.origin).round(3).tolist(),
         }
@@ -223,13 +290,63 @@ class Episode:
                 area = m.geom_size[g][0] * m.geom_size[g][1]
                 if best is None or area > best[0]:
                     best = (area, float(top))
-        return best[1]
+        if best is not None:
+            return best[1]
+        # No box named "table" (e.g. living-room scenes use a mesh): dominant horizontal surface in true depth.
+        _, dt, _ = self.images(true_depth=True)
+        vv, uu = np.mgrid[0:self.res:4, 0:self.res:4]
+        z = dt[vv, uu].ravel()
+        rays = np.c_[uu.ravel(), vv.ravel(), np.ones(z.size)] @ np.linalg.inv(self.K_true).T
+        P = (rays * z[:, None]) @ self.R_true.T + self.t_true
+        h = P[:, 2][(P[:, 2] > 0.3) & (P[:, 2] < self.t_true[2] - 0.2)]
+        cnt, edges = np.histogram(h, bins=np.arange(h.min(), h.max() + 0.005, 0.005))
+        i = int(np.argmax(cnt))
+        return float(np.median(h[(h >= edges[i]) & (h < edges[i + 1])]))
 
-    def project(self, Pw):
+    def project(self, Pw, true_cam=False):
         Pw = np.atleast_2d(Pw)
-        Xc = (Pw - self.t_wc) @ self.R_wc
-        uv = Xc @ self.K.T
+        R, t, K = (self.R_true, self.t_true, self.K_true) if true_cam else (self.R_wc, self.t_wc, self.K)
+        Xc = (Pw - t) @ R
+        uv = Xc @ K.T
         return uv[:, :2] / uv[:, 2:3]
+
+    def query_world(self, uv, depth, R=None, t=None, K=None, patch=2):
+        """Pixel -> world point: median of the valid depth in a (2*patch+1)^2 window. None if too few valid pixels."""
+        R = self.R_wc if R is None else R
+        t = self.t_wc if t is None else t
+        K = self.K if K is None else K
+        u, v = int(round(uv[0])), int(round(uv[1]))
+        if not (0 <= u < self.res and 0 <= v < self.res):
+            return None, 0
+        w = depth[max(0, v - patch):v + patch + 1, max(0, u - patch):u + patch + 1]
+        valid = w[w > 0]
+        if len(valid) < min(5, w.size):
+            return None, len(valid)
+        z = float(np.median(valid))
+        ray = np.linalg.inv(K) @ np.array([uv[0], uv[1], 1.0])
+        return R @ (ray * z) + t, len(valid)
+
+    def measure_query_error(self, n=400):
+        """3D error of query_points vs ground truth on random scene pixels (table + objects, robot excluded)."""
+        _, dn, _ = self.images()
+        _, dt, _ = self.images(true_depth=True)
+        errs, vecs = [], []
+        tries = 0
+        while len(errs) < n and tries < 20 * n:
+            tries += 1
+            uv = self.rng.uniform(8, self.res - 8, 2)
+            Pt, _ = self.query_world(uv, dt, self.R_true, self.t_true, self.K_true, patch=0)
+            if Pt is None or Pt[2] > self.t_true[2] - 0.3 or np.linalg.norm(Pt[:2] - self.base_world[:2]) < 0.25:
+                continue
+            Pn, _ = self.query_world(uv, dn)
+            if Pn is None:
+                continue
+            errs.append(np.linalg.norm(Pn - Pt))
+            vecs.append(Pn - Pt)
+        e = 1000 * np.array(errs)
+        v = 1000 * np.array(vecs)
+        return {"n": len(e), "median": round(float(np.median(e)), 1), "p90": round(float(np.percentile(e, 90)), 1),
+                "max": round(float(e.max()), 1), "mean_bias_xyz": v.mean(0).round(1).tolist()}
 
     def cam_depth(self, Pw):
         return ((np.atleast_2d(Pw) - self.t_wc) @ self.R_wc)[:, 2]
@@ -263,7 +380,8 @@ class Episode:
         z0 = self.table_z
         ox, oy = self.origin[0], self.origin[1]
 
-        def visible(P, tol=0.008):
+        def visible(P, tol=None):
+            tol = self.grid_tol if tol is None else tol
             uv = self.project(P)
             inb = (uv[:, 0] >= 0) & (uv[:, 0] < res) & (uv[:, 1] >= 0) & (uv[:, 1] < res)
             vis = np.zeros(len(P), bool)
@@ -408,7 +526,9 @@ class Episode:
     def depth_vis(self, depth):
         near, far = 0.6, 2.0
         x = np.clip((depth - near) / (far - near), 0, 1)
-        return cv2.applyColorMap((255 * (1 - x)).astype(np.uint8), cv2.COLORMAP_TURBO)[..., ::-1]
+        img = cv2.applyColorMap((255 * (1 - x)).astype(np.uint8), cv2.COLORMAP_TURBO)[..., ::-1].copy()
+        img[depth <= 0] = 0  # invalid depth
+        return img
 
     def text_panel(self, width, s, lines=7):
         pil = Image.new("RGB", (width, 16 * lines + 8), (20, 20, 20))
@@ -507,6 +627,7 @@ class Episode:
         kps = args["keyposes"]
         if not 1 <= len(kps) <= MAX_KEYPOSES:
             return {"error": f"1..{MAX_KEYPOSES} keyposes per call"}
+        self.queries = []  # query marks refer to the old scene
         fb = []
         for i, kp in enumerate(kps):
             p, R = self.tcp()
@@ -542,14 +663,28 @@ class Episode:
 
     def tool_query_points(self, args):
         _, depth, _ = self.images()
+        _, dtrue, _ = self.images(true_depth=True)
         out = []
+        gt = open(os.path.join(self.out, "queries_gt.jsonl"), "a")  # analysis only; never shown to the agent
         for j, uv in enumerate(args["pixels"]):
-            P = self.backproject(uv, depth)[0]
-            t = self.to_task(P)
+            P, nvalid = self.query_world(uv, depth)
             lab = f"q{len(self.queries)}"
+            if P is None:
+                out.append({"label": lab, "pixel": uv, "xyz_task": None,
+                            "source": f"invalid depth (only {nvalid}/25 valid pixels in the 5x5 patch)"})
+                continue
+            t = self.to_task(P)
             self.queries.append((lab, tuple(map(float, uv)), t))
-            out.append({"label": lab, "pixel": uv, "xyz_task": [round(float(v), 3) for v in t],
-                        "source": "depth camera (simulated, noise-free)"})
+            src = "depth camera, median of 5x5 patch"
+            if self.noise_level != "none":
+                Z = float(((P - self.t_wc) @ self.R_wc)[2])
+                src += f"; per-pixel depth noise ~{1000 * self.depth_sigma(Z):.0f} mm at {Z:.2f} m, plus calibration error"
+            out.append({"label": lab, "pixel": uv, "xyz_task": [round(float(v), 3) for v in t], "source": src})
+            Pt, _ = self.query_world(uv, dtrue, self.R_true, self.t_true, self.K_true, patch=0)
+            if Pt is not None:
+                gt.write(json.dumps({"label": lab, "pixel": uv, "err_mm": round(1000 * float(np.linalg.norm(P - Pt)), 1),
+                                     "err_vec_mm": (1000 * (P - Pt)).round(1).tolist()}) + "\n")
+        gt.close()
         return {"points": out}
 
     def tool_wait(self, args):
@@ -570,11 +705,14 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--res", type=int, default=512)
     ap.add_argument("--wrist-res", type=int, default=256)
-    ap.add_argument("--max-steps", type=int, default=600)
+    ap.add_argument("--max-steps", type=int, default=None, help="step budget; default: LIBERO's per-suite budget")
     ap.add_argument("--overlay", choices=["full", "none"], default="full")
+    ap.add_argument("--noise", choices=list(NOISE), default="none")
+    ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
+    budget = a.max_steps or BUDGET.get(a.suite, 400)
 
-    ep = Episode(a.suite, a.task, a.init, a.out, a.res, a.wrist_res, a.max_steps, a.overlay)
+    ep = Episode(a.suite, a.task, a.init, a.out, a.res, a.wrist_res, budget, a.overlay, a.noise, a.seed)
     sock = os.path.join(a.out, "agent.sock")
     if os.path.exists(sock):
         os.remove(sock)
@@ -623,10 +761,14 @@ def main():
                                   "reply": {k: v for k, v in reply.items() if k != "trace"},
                                   "steps": ep.steps, "success": ep.success}) + "\n")
             log.flush()
-            if ep.success or tool == "end":
+            if ep.steps >= 2 * ep.max_steps and not ep.success:
+                reply["ended"] = "hard stop at 2x the step budget"
+            if ep.success or tool == "end" or "ended" in reply:
                 total = t1 - timing["t_first_call"]
                 summary = {
-                    "instruction": ep.instruction, "success": ep.success, "env_steps": ep.steps,
+                    "instruction": ep.instruction, "success": ep.success,
+                    "success_within_budget": bool(ep.success and ep.steps <= ep.max_steps),
+                    "step_budget": ep.max_steps, "env_steps": ep.steps,
                     "calls": ep.n_calls, "keyposes": ep.n_keyposes,
                     "wall_total_s": round(total, 1), "sim_busy_s": round(timing["sim_busy_s"], 1),
                     "model_time_s": round(total - timing["sim_busy_s"], 1),
