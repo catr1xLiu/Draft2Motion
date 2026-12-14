@@ -1,0 +1,31 @@
+# Same 10-episode check on the Linux/CUDA laptop, from the same environments/libero/Dockerfile (built natively for
+# amd64 there). The container uses --network host, so localhost reaches the model server.
+# render: cpu keeps the single 8 GB GPU for the model (the harness reports EGL rendering + CUDA inference on one
+# device can abort in the NVIDIA driver); this image only ships OSMesa anyway.
+#
+#   uv run vla-eval run -c experiments/libero_smolvla/eval_linux.yaml -y        (add --build after Dockerfile edits)
+
+server:
+  url: "ws://localhost:8000"
+
+docker:
+  image: actionedit4vlm-libero:vla-eval-0.9.0
+  build: ../../environments/libero   # relative to this YAML
+  gpus: none
+  user: host
+
+render: cpu
+
+output_dir: "./experiments/libero_smolvla/results/linux"
+
+benchmarks:
+  - benchmark: "vla_eval.benchmarks.libero.benchmark:LIBEROBenchmark"
+    subname: libero_spatial
+    max_tasks: 10
+    episodes_per_task: 1
+    params:
+      suite: libero_spatial
+      seed: 7
+      num_steps_wait: 10
+    recording:
+      record_video: true

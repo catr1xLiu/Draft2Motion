@@ -1,0 +1,50 @@
+# Non-pick-and-place LIBERO tasks on the Mac via Docker: articulated objects (drawers, stove knob, microwave door)
+# and pushing, 1 episode each (7 episodes). Same image and model server as eval_mac.yaml.
+#
+#   uv run vla-eval run -c experiments/libero_smolvla/eval_mac_articulated.yaml -y
+#
+# Task names are LIBERO's instructions verbatim (the benchmark-level `tasks:` filter matches them exactly).
+# libero_10 episodes run up to 520 steps, so expect several minutes each with CPU rendering.
+
+server:
+  url: "ws://host.docker.internal:8000"
+
+docker:
+  image: actionedit4vlm-libero:vla-eval-0.9.0
+  build: ../../environments/libero   # relative to this YAML
+  gpus: none
+  user: host
+
+render: cpu
+
+output_dir: "./experiments/libero_smolvla/results/mac_articulated"
+
+benchmarks:
+  - benchmark: "vla_eval.benchmarks.libero.benchmark:LIBEROBenchmark"
+    subname: libero_goal
+    tasks:
+      - open the middle drawer of the cabinet
+      - open the top drawer and put the bowl inside
+      - push the plate to the front of the stove
+      - turn on the stove
+    episodes_per_task: 1
+    params:
+      suite: libero_goal
+      seed: 7
+      num_steps_wait: 10
+    recording:
+      record_video: true
+
+  - benchmark: "vla_eval.benchmarks.libero.benchmark:LIBEROBenchmark"
+    subname: libero_10
+    tasks:
+      - turn on the stove and put the moka pot on it
+      - put the black bowl in the bottom drawer of the cabinet and close it
+      - put the yellow and white mug in the microwave and close it
+    episodes_per_task: 1
+    params:
+      suite: libero_10
+      seed: 7
+      num_steps_wait: 10
+    recording:
+      record_video: true
