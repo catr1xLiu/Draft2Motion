@@ -1,0 +1,19 @@
+[project]
+name = "actionedit4vlm"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "catr1xLiu", email = "y3275liu@uwaterloo.ca" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "vla-eval>=0.9.0",
+]
+
+[project.scripts]
+actionedit4vlm = "actionedit4vlm:main"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
