@@ -1,0 +1,28 @@
+# LIBERO simulation in a Claude Code cloud session (no GPU, no model), against experiments/libero_dummy/server.yaml.
+# Runs the benchmark in a local Python 3.11 venv instead of Docker: Docker builds there would need the session's
+# proxy CA injected into the image. Set the venv up once with scripts/setup_cloud_sim.sh, then:
+#
+#   uv run vla-eval serve -c experiments/libero_dummy/server.yaml &
+#   scripts/cloud_sim.sh vla-eval run -c experiments/libero_dummy/eval_cloud.yaml --no-docker -y
+#
+# Also works against any other model server on :8000. CPU (OSMesa) rendering, ~5 env steps/s with two 256² cameras.
+
+server:
+  url: "ws://localhost:8000"
+
+render: cpu
+
+output_dir: "./experiments/libero_dummy/results/cloud"
+
+benchmarks:
+  - benchmark: "vla_eval.benchmarks.libero.benchmark:LIBEROBenchmark"
+    subname: libero_spatial
+    max_tasks: 2
+    episodes_per_task: 1
+    max_steps: 60
+    params:
+      suite: libero_spatial
+      seed: 7
+      num_steps_wait: 10
+    recording:
+      record_video: true

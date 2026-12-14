@@ -1,0 +1,10 @@
+# No-inference model server (scripted actions) for exercising the benchmark side without a policy or GPU.
+# Its uv-script header gives it an isolated env (vla-eval + numpy only). Run from the project root:
+#
+#   uv run vla-eval serve -c experiments/libero_dummy/server.yaml                  (add --arg mode=random)
+
+script: src/actionedit4vlm/servers/dummy_server.py
+args:
+  port: 8000
+  mode: zero
+  chunk_size: 1
