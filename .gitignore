@@ -8,3 +8,9 @@ wheels/
 
 # Virtual environments
 .venv
+
+# experiment outputs (videos, recordings)
+experiments/**/results/
+
+# macOS
+.DS_Store
