@@ -1,0 +1,939 @@
+{
+ "h1_wine_rack": {
+  "suite": "libero_90",
+  "task": 27,
+  "noise": "nominal",
+  "seed": 27,
+  "calls": [
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       60,
+       120
+      ],
+      [
+       40,
+       160
+      ],
+      [
+       110,
+       190
+      ],
+      [
+       80,
+       250
+      ],
+      [
+       120,
+       270
+      ],
+      [
+       140,
+       300
+      ],
+      [
+       60,
+       300
+      ],
+      [
+       295,
+       230
+      ],
+      [
+       296,
+       275
+      ],
+      [
+       20,
+       215
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.12,
+        -0.2,
+        0.45
+       ],
+       "point": [
+        0,
+        -0.5,
+        -1
+       ],
+       "wrist": 0
+      }
+     ],
+     "note": "Look down at the rack with the wrist camera to see where the bottle sits."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.42,
+        -0.24,
+        0.22
+       ],
+       "point": [
+        -1,
+        0,
+        -0.3
+       ],
+       "wrist": 0
+      }
+     ],
+     "note": "Side view of the rack from +X to see its profile and where a bottle seats."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.07,
+        0.06,
+        0.3
+       ],
+       "point": [
+        0,
+        0,
+        -1
+       ],
+       "wrist": 0,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.07,
+        0.06,
+        0.1
+       ],
+       "speed": 0.5,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.07,
+        0.06,
+        0.36
+       ]
+      },
+      {
+       "pos": [
+        0.12,
+        -0.26,
+        0.36
+       ]
+      },
+      {
+       "pos": [
+        0.12,
+        -0.26,
+        0.27
+       ],
+       "speed": 0.4,
+       "gripper": "open"
+      }
+     ],
+     "note": "Rack seat unclear; best guess: drop the bottle upright into the gap between the planks so it leans in. Bottle centre ~(0.07,0.06)."
+    }
+   }
+  ]
+ },
+ "h2_stack_bowls_tray": {
+  "suite": "libero_90",
+  "task": 64,
+  "noise": "nominal",
+  "seed": 64,
+  "calls": [
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       150,
+       268
+      ],
+      [
+       150,
+       312
+      ],
+      [
+       112,
+       290
+      ],
+      [
+       188,
+       290
+      ],
+      [
+       150,
+       292
+      ],
+      [
+       307,
+       262
+      ],
+      [
+       307,
+       306
+      ],
+      [
+       270,
+       284
+      ],
+      [
+       344,
+       284
+      ],
+      [
+       307,
+       286
+      ],
+      [
+       455,
+       320
+      ],
+      [
+       455,
+       370
+      ],
+      [
+       400,
+       245
+      ],
+      [
+       500,
+       250
+      ],
+      [
+       445,
+       425
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.137,
+        0.127,
+        0.12
+       ],
+       "point": [
+        0,
+        0,
+        -1
+       ],
+       "wrist": 0,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.137,
+        0.127,
+        0.035
+       ],
+       "speed": 0.5,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.137,
+        0.127,
+        0.16
+       ]
+      }
+     ],
+     "note": "Pinch right bowl +Y rim (centre ~(0.137,0.08), r~0.05), lift; verify before carrying."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.16,
+        -0.09,
+        0.16
+       ]
+      },
+      {
+       "pos": [
+        0.16,
+        -0.09,
+        0.07
+       ],
+       "speed": 0.4,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.16,
+        -0.09,
+        0.16
+       ]
+      }
+     ],
+     "note": "Carry with -0.047 y offset so bowl centre is over left bowl (0.16,-0.137); set it in ~3 cm higher than its table grip height; release; lift."
+    }
+   },
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       150,
+       248
+      ],
+      [
+       180,
+       262
+      ],
+      [
+       178,
+       285
+      ],
+      [
+       120,
+       265
+      ],
+      [
+       150,
+       290
+      ],
+      [
+       160,
+       300
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.155,
+        -0.09,
+        0.13
+       ],
+       "point": [
+        0,
+        0,
+        -1
+       ],
+       "wrist": 0
+      },
+      {
+       "pos": [
+        0.155,
+        -0.09,
+        0.045
+       ],
+       "speed": 0.5,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.155,
+        -0.09,
+        0.22
+       ]
+      }
+     ],
+     "note": "Pinch both nested +Y rim walls (lower rim z~0.055, upper ~0.085) below lower rim; lift and verify both came up before carrying."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.25,
+        0.05,
+        0.22
+       ]
+      },
+      {
+       "pos": [
+        0.25,
+        0.05,
+        0.04
+       ],
+       "speed": 0.5,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.25,
+        0.05,
+        0.13
+       ]
+      },
+      {
+       "pos": [
+        0.15,
+        -0.09,
+        0.13
+       ]
+      },
+      {
+       "pos": [
+        0.15,
+        -0.09,
+        0.033
+       ],
+       "speed": 0.5,
+       "gripper": "close"
+      }
+     ],
+     "note": "Only top bowl came up. Park it at free spot (0.25,0.003 centre), then pinch left bowl +Y rim (rim z~0.055)."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.15,
+        -0.09,
+        0.2
+       ]
+      },
+      {
+       "pos": [
+        0.245,
+        0.325,
+        0.2
+       ]
+      },
+      {
+       "pos": [
+        0.245,
+        0.325,
+        0.07
+       ],
+       "speed": 0.5,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.245,
+        0.325,
+        0.15
+       ]
+      }
+     ],
+     "note": "Left bowl into tray: centre target (0.235,0.278), floor z~0.026."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.25,
+        0.05,
+        0.13
+       ]
+      },
+      {
+       "pos": [
+        0.25,
+        0.05,
+        0.033
+       ],
+       "speed": 0.5,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.25,
+        0.05,
+        0.22
+       ]
+      },
+      {
+       "pos": [
+        0.245,
+        0.325,
+        0.22
+       ]
+      },
+      {
+       "pos": [
+        0.245,
+        0.325,
+        0.1
+       ],
+       "speed": 0.5,
+       "gripper": "open"
+      }
+     ],
+     "note": "Right bowl (parked, centre ~(0.25,0.003)) onto left bowl now in tray."
+    }
+   }
+  ]
+ },
+ "h3_mug_microwave": {
+  "suite": "libero_10",
+  "task": 9,
+  "noise": "nominal",
+  "seed": 9,
+  "calls": [
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       245,
+       272
+      ],
+      [
+       288,
+       285
+      ],
+      [
+       205,
+       312
+      ],
+      [
+       245,
+       340
+      ],
+      [
+       300,
+       212
+      ],
+      [
+       370,
+       212
+      ],
+      [
+       335,
+       240
+      ],
+      [
+       400,
+       170
+      ],
+      [
+       460,
+       340
+      ],
+      [
+       440,
+       290
+      ],
+      [
+       480,
+       240
+      ],
+      [
+       395,
+       250
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.0,
+        0.0,
+        0.3
+       ],
+       "point": [
+        0,
+        0.5,
+        -1
+       ]
+      }
+     ],
+     "note": "Look: tilt wrist camera toward the microwave to see which face is open."
+    }
+   },
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       335,
+       165
+      ],
+      [
+       335,
+       180
+      ],
+      [
+       335,
+       195
+      ],
+      [
+       335,
+       225
+      ],
+      [
+       335,
+       250
+      ],
+      [
+       275,
+       200
+      ],
+      [
+       290,
+       200
+      ],
+      [
+       395,
+       200
+      ],
+      [
+       415,
+       200
+      ],
+      [
+       430,
+       200
+      ],
+      [
+       450,
+       200
+      ],
+      [
+       470,
+       280
+      ],
+      [
+       455,
+       400
+      ],
+      [
+       420,
+       270
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.29,
+        -0.015,
+        0.17
+       ],
+       "point": [
+        -1,
+        0,
+        -1
+       ],
+       "wrist": 90,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.235,
+        -0.015,
+        0.11
+       ],
+       "speed": 0.5
+      },
+      {
+       "pos": [
+        0.222,
+        -0.015,
+        0.083
+       ],
+       "speed": 0.4,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.222,
+        -0.015,
+        0.2
+       ]
+      }
+     ],
+     "note": "Mug centre ~(0.18,-0.015), +X rim at x~0.22 z~0.095. 45deg tilted rim pinch so hand stays outside microwave top frame later. Lift and verify."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.12,
+        0.14,
+        0.2
+       ]
+      },
+      {
+       "pos": [
+        0.035,
+        0.14,
+        0.145
+       ],
+       "speed": 0.5
+      },
+      {
+       "pos": [
+        0.0,
+        0.14,
+        0.13
+       ],
+       "speed": 0.4
+      },
+      {
+       "pos": [
+        -0.02,
+        0.14,
+        0.095
+       ],
+       "speed": 0.4,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.06,
+        0.14,
+        0.15
+       ],
+       "speed": 0.5
+      }
+     ],
+     "note": "Insert through front opening (face x~0.02, y 0.06-0.22, z ~0.06-0.18); tilt ~33deg means hand rises 1.5 per x, so stay below top frame; release inside, back out along approach."
+    }
+   },
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       330,
+       240
+      ],
+      [
+       355,
+       245
+      ],
+      [
+       345,
+       270
+      ],
+      [
+       320,
+       255
+      ],
+      [
+       365,
+       265
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.18,
+        0.14,
+        0.13
+       ],
+       "point": [
+        -1,
+        0,
+        -0.5
+       ],
+       "wrist": 90
+      },
+      {
+       "pos": [
+        0.125,
+        0.14,
+        0.105
+       ],
+       "speed": 0.4
+      },
+      {
+       "pos": [
+        0.112,
+        0.14,
+        0.092
+       ],
+       "speed": 0.3,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.112,
+        0.14,
+        0.16
+       ],
+       "speed": 0.4
+      }
+     ],
+     "note": "Recovery: mug sits just outside opening, +X rim ~(0.115,0.14,0.105). Flatter pointing so hand rises only 0.5 per x during insertion."
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.05,
+        0.14,
+        0.145
+       ],
+       "speed": 0.5
+      },
+      {
+       "pos": [
+        -0.015,
+        0.14,
+        0.135
+       ],
+       "speed": 0.3,
+       "gripper": "open"
+      },
+      {
+       "pos": [
+        0.09,
+        0.14,
+        0.16
+       ],
+       "speed": 0.5
+      }
+     ],
+     "note": "Insert with flatter pointing; release inside; back out."
+    }
+   }
+  ]
+ },
+ "n1_bowl_plate_nominal": {
+  "suite": "libero_90",
+  "task": 9,
+  "noise": "nominal",
+  "seed": 9,
+  "calls": [
+   {
+    "tool": "query_points",
+    "args": {
+     "pixels": [
+      [
+       245,
+       298
+      ],
+      [
+       275,
+       302
+      ],
+      [
+       215,
+       312
+      ],
+      [
+       245,
+       318
+      ],
+      [
+       427,
+       330
+      ],
+      [
+       400,
+       322
+      ],
+      [
+       455,
+       335
+      ]
+     ]
+    }
+   },
+   {
+    "tool": "move_eef",
+    "args": {
+     "keyposes": [
+      {
+       "pos": [
+        0.185,
+        0.022,
+        0.12
+       ],
+       "point": [
+        0,
+        0,
+        -1
+       ],
+       "wrist": 0
+      },
+      {
+       "pos": [
+        0.185,
+        0.022,
+        0.03
+       ],
+       "speed": 0.5,
+       "gripper": "close"
+      },
+      {
+       "pos": [
+        0.185,
+        0.022,
+        0.15
+       ]
+      },
+      {
+       "pos": [
+        0.18,
+        0.306,
+        0.15
+       ]
+      },
+      {
+       "pos": [
+        0.18,
+        0.306,
+        0.05
+       ],
+       "speed": 0.5,
+       "gripper": "open"
+      }
+     ],
+     "note": "Bowl centre ~(0.185,-0.02) rim z 0.05 r~0.045; pinch +Y rim; plate centre (0.18,0.264)."
+    }
+   }
+  ]
+ }
+}
