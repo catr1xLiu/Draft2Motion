@@ -7,7 +7,7 @@
 #   scripts/setup_cloud_sim.sh            then run things through scripts/cloud_sim.sh
 set -euo pipefail
 
-SIM_DIR="${LIBERO_SIM_DIR:-$HOME/.cache/actionedit4vlm/libero-sim}"
+SIM_DIR="${LIBERO_SIM_DIR:-$HOME/.cache/draft2motion/libero-sim}"
 LIBERO_REF=8f1084e3132a39270c3a13ebe37270a43ece2a01
 
 if ! ldconfig -p | grep -q libOSMesa; then

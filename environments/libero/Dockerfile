@@ -5,7 +5,7 @@
 # Holds the simulator and the ZeroMQ dependencies only; the main code runs outside, in the project's .venv.
 # CPU rendering only (no EGL / NVIDIA).
 #
-#   docker build -t actionedit4vlm-libero environments/libero
+#   docker build -t draft2motion-libero environments/libero
 
 FROM ubuntu:22.04
 

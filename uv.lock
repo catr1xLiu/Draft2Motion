@@ -27,47 +27,6 @@ wheels = [
 ]
 
 [[package]]
-name = "actionedit4vlm"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "lerobot", extra = ["training"] },
-    { name = "msgpack" },
-    { name = "numpy" },
-    { name = "openai" },
-    { name = "opencv-python-headless" },
-    { name = "pyzmq" },
-    { name = "scipy" },
-    { name = "torch" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "lerobot", extras = ["training"], specifier = "==0.6.0" },
-    { name = "msgpack", specifier = ">=1.2.4" },
-    { name = "numpy", specifier = ">=2.2.6" },
-    { name = "openai", specifier = ">=3.76.1" },
-    { name = "opencv-python-headless", specifier = ">=4.9" },
-    { name = "pyzmq", specifier = ">=27.3.0" },
-    { name = "scipy", specifier = ">=1.18.1" },
-    { name = "torch", specifier = ">=2.7,<2.12" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pyright", specifier = ">=1.1.414" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "ruff", specifier = ">=0.17.8" },
-]
-
-[[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -409,6 +368,47 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/4e/e2/f5012fda17ee5d1eaf3481b6ca3e11dffa5348e5e08ab745538fdc8041bb/draccus-0.10.0.tar.gz", hash = "sha256:8dd08304219becdcd66cd16058ba98e9c3e6b7bfe48ccb9579dae39f8d37ae19", size = 62243, upload-time = "2025-02-05T07:27:48.182Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c4/9a/a83083b230d352ee5d205757b74006dbe084448ca45e3bc5ca99215b1e55/draccus-0.10.0-py3-none-any.whl", hash = "sha256:90243418ae0e9271c390a59cafb6acfd37001193696ed36fcc8525f791a83282", size = 71783, upload-time = "2025-02-05T07:27:46.1Z" },
+]
+
+[[package]]
+name = "draft2motion"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "lerobot", extra = ["training"] },
+    { name = "msgpack" },
+    { name = "numpy" },
+    { name = "openai" },
+    { name = "opencv-python-headless" },
+    { name = "pyzmq" },
+    { name = "scipy" },
+    { name = "torch" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "lerobot", extras = ["training"], specifier = "==0.6.0" },
+    { name = "msgpack", specifier = ">=1.2.4" },
+    { name = "numpy", specifier = ">=2.2.6" },
+    { name = "openai", specifier = ">=3.76.1" },
+    { name = "opencv-python-headless", specifier = ">=4.9" },
+    { name = "pyzmq", specifier = ">=27.3.0" },
+    { name = "scipy", specifier = ">=1.18.1" },
+    { name = "torch", specifier = ">=2.7,<2.12" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pyright", specifier = ">=1.1.414" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.8" },
 ]
 
 [[package]]

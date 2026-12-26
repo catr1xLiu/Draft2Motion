@@ -7,7 +7,7 @@
 # Holds the simulator and the ZeroMQ dependencies only; the main code runs outside, in the project's .venv.
 # CPU rendering only (OSMesa), so the GPU stays free for the policy.
 #
-#   docker build -t actionedit4vlm-robocasa365 environments/robocasa365
+#   docker build -t draft2motion-robocasa365 environments/robocasa365
 
 FROM ubuntu:22.04
 

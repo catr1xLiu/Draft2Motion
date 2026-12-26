@@ -6,7 +6,7 @@ Instructions for every coding agent working in this repository. Keep agent rules
 
 A frontier model drafts a sparse trajectory sketch, and a learned action expert turns it into precise robot actions. The research design is in `README.md`.
 
-- `src/actionedit4vlm/`: the main package.
+- `src/draft2motion/`: the main package.
 - `environments/<simulator>/`: a Dockerfile for each simulator. An image holds the simulator and exposes it over ZeroMQ. The main code never imports a simulator, and an image never contains models or policies.
 - `prototype/`: code written by Claude in cloud sessions. See [Authorship](#authorship).
 - `tests/unit/`: unit tests.
@@ -25,7 +25,7 @@ uv run pytest            # unit tests
 Build a simulator image. The main code runs outside the container:
 
 ```bash
-docker build -t actionedit4vlm-libero environments/libero
+docker build -t draft2motion-libero environments/libero
 ```
 
 `pyproject.toml` lists only what the main code uses. Add a simulator's dependency to its Dockerfile, not to `pyproject.toml`.
