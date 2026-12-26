@@ -1,12 +1,11 @@
-# LIBERO benchmark image for vla-eval, built for the host's own architecture:
-# arm64 on Apple Silicon, amd64 on the Linux laptop. Never run an amd64 image under emulation on the Mac:
-# emulated runs render the bowls/plate of LIBERO scenes as bare rims (llvmpipe and softpipe alike), while the same
-# OSMesa CPU renderer is correct on native arm64.
+# LIBERO simulator, built for the host's own architecture: arm64 on Apple Silicon, amd64 on the Linux laptop.
+# Never run an amd64 image under emulation on the Mac: emulated runs render the bowls/plate of LIBERO scenes as bare
+# rims (llvmpipe and softpipe alike), while the same OSMesa CPU renderer is correct on native arm64.
 #
-# Mirrors the harness's docker/Dockerfile.libero (v0.9.0): Ubuntu 22.04 (same Mesa/OSMesa as its base image),
-# Python 3.11, and the same simulator pins. CPU rendering only (no EGL / NVIDIA), so eval configs use `render: cpu`.
+# Holds the simulator and the ZeroMQ dependencies only; the main code runs outside, in the project's .venv.
+# CPU rendering only (no EGL / NVIDIA).
 #
-# Built automatically by `vla-eval run` via `docker.build` in the eval YAML; `--build` forces a rebuild.
+#   docker build -t actionedit4vlm-libero environments/libero
 
 FROM ubuntu:22.04
 
@@ -18,8 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=ghcr.io/astral-sh/uv:0.12.21 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv venv /opt/venv --python 3.11
-# HOME=/tmp: writable for any uid (`docker.user: host` runs as the invoking user, not root).
-# MUJOCO_GL/PYOPENGL_PLATFORM: OSMesa, the only renderer in this image (vla-eval sets the same for `render: cpu`).
+# HOME=/tmp: writable for any uid (`docker run --user` with the invoking user, not root).
+# MUJOCO_GL/PYOPENGL_PLATFORM: OSMesa, the only renderer in this image.
 ENV VIRTUAL_ENV=/opt/venv \
     PATH=/opt/venv/bin:$PATH \
     HOME=/tmp \
@@ -27,14 +26,14 @@ ENV VIRTUAL_ENV=/opt/venv \
     MUJOCO_GL=osmesa \
     PYOPENGL_PLATFORM=osmesa
 
-# numpy 1.24.4 / numba 0.58.1 / scipy 1.10.1 are the harness's pins that reproduce its earlier image bit for bit.
+# Simulator pins from vla-eval v0.9.0's LIBERO image. pyzmq and msgpack carry the calls from the main code.
 RUN uv pip install --no-cache --torch-backend cpu "torch==2.1.0" \
     && uv pip install --no-cache \
         numpy==1.24.4 numba==0.58.1 scipy==1.10.1 mujoco==3.2.3 robosuite==1.4.0 bddl==1.0.1 \
         Pillow h5py pyyaml termcolor future easydict hydra-core "gym>=0.21,<0.27" matplotlib \
-        vla-eval==0.9.0
+        pyzmq==27.3.0 "msgpack>=1.2.4"
 
-# LIBERO at the harness's pinned commit. Editable (compat) so its bddl/init/asset files are used in place.
+# LIBERO at a pinned commit. Editable (compat) so its bddl/init/asset files are used in place.
 ARG LIBERO_REF=8f1084e3132a39270c3a13ebe37270a43ece2a01
 RUN git init -q /opt/LIBERO \
     && cd /opt/LIBERO \
@@ -53,10 +52,9 @@ RUN mkdir -p "$LIBERO_CONFIG_PATH" && printf '%s\n' \
         'datasets: /opt/LIBERO/libero/datasets' \
         'assets: /opt/LIBERO/libero/libero/assets' \
         > "$LIBERO_CONFIG_PATH/config.yaml" \
-    && python -c "import libero.libero, robosuite, mujoco, vla_eval; print('imports ok')" \
+    && python -c "import libero.libero, robosuite, mujoco, zmq, msgpack; print('imports ok')" \
     && find /tmp -mindepth 1 -delete
 # ^ The import check runs as root and leaves root-owned files in /tmp (robosuite opens /tmp/robosuite.log on import);
-#   left in place, a non-root run (`docker.user: host`) fails every episode with PermissionError on that log.
+#   left in place, a non-root run fails every episode with PermissionError on that log.
 
 WORKDIR /workspace
-ENTRYPOINT ["vla-eval"]

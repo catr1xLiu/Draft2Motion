@@ -1,14 +1,13 @@
-# RoboCasa365 benchmark image for vla-eval. Intended for the Linux laptop (built natively there; not built or tested
-# on the Mac). Never run it as an amd64 image under emulation on Apple Silicon: emulated MuJoCo scenes render wrong.
+# RoboCasa365 simulator, which also contains robosuite 1.5.2 and its built-in tasks. Intended for the Linux laptop
+# (not built or tested on the Mac). Never run it as an amd64 image under emulation on Apple Silicon: emulated MuJoCo
+# scenes render wrong.
 #
-# Mirrors the harness's docker/Dockerfile.robocasa365 (v0.9.0): robosuite 1.5.2 and robocasa 1.0.1, each pinned to a
-# revision past its latest tag (the fixes this benchmark needs shipped untagged), plus the ~10 GB kitchen assets.
-# Differences: Ubuntu 22.04 + uv instead of the CUDA/conda base, vla-eval from PyPI, and CPU (OSMesa) rendering
-# only, so eval configs use `render: cpu` and the GPU stays free for the policy.
+# robosuite 1.5.2 and robocasa 1.0.1 are each pinned to a revision past the latest tag (the fixes this benchmark needs
+# shipped untagged), plus the ~10 GB kitchen assets.
+# Holds the simulator and the ZeroMQ dependencies only; the main code runs outside, in the project's .venv.
+# CPU rendering only (OSMesa), so the GPU stays free for the policy.
 #
-# Fallback if this fails to build: the harness's prebuilt ghcr.io/allenai/vla-evaluation-harness/robocasa365:0.9.0.
-#
-# Built automatically by `vla-eval run` via `docker.build` in the eval YAML; `--build` forces a rebuild.
+#   docker build -t actionedit4vlm-robocasa365 environments/robocasa365
 
 FROM ubuntu:22.04
 
@@ -20,8 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=ghcr.io/astral-sh/uv:0.12.21 /uv /usr/local/bin/uv
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv venv /opt/venv --python 3.11
-# HOME=/tmp: writable for any uid (`docker.user: host` runs as the invoking user, not root).
-# MUJOCO_GL/PYOPENGL_PLATFORM: OSMesa, the only renderer in this image (vla-eval sets the same for `render: cpu`).
+# HOME=/tmp: writable for any uid (`docker run --user` with the invoking user, not root).
+# MUJOCO_GL/PYOPENGL_PLATFORM: OSMesa, the only renderer in this image.
 ENV VIRTUAL_ENV=/opt/venv \
     PATH=/opt/venv/bin:$PATH \
     HOME=/tmp \
@@ -51,8 +50,8 @@ RUN git init -q /opt/robocasa \
     && uv pip install --no-cache -e . \
     && test "$(python -c 'from importlib.metadata import version; print(version("robocasa"))')" = "${ROBOCASA_VERSION}"
 
-# Same version as the model servers: they check each other's protocol on connect.
-RUN uv pip install --no-cache vla-eval==0.9.0
+# These carry the calls from the main code.
+RUN uv pip install --no-cache pyzmq==27.3.0 "msgpack>=1.2.4"
 
 # Non-interactive macros + kitchen assets (~10 GB, into /opt/robocasa). chmod in the same layer (a separate RUN would
 # copy all 10 GB into a new layer) so a non-root run can write anything robocasa/robosuite touch next to their code.
@@ -61,9 +60,8 @@ RUN uv pip install --no-cache vla-eval==0.9.0
 RUN cd /opt/robocasa \
     && python robocasa/scripts/setup_macros.py \
     && echo "y" | python robocasa/scripts/download_kitchen_assets.py \
-    && python -c "import robocasa, robosuite, mujoco, vla_eval.benchmarks.robocasa365.benchmark; print('imports ok')" \
+    && python -c "import robocasa, robosuite, mujoco, zmq, msgpack; print('imports ok')" \
     && chmod -R a+rwX /opt/robocasa /opt/robosuite \
     && find /tmp -mindepth 1 -delete
 
 WORKDIR /workspace
-ENTRYPOINT ["vla-eval"]

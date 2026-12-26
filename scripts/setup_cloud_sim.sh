@@ -29,7 +29,7 @@ export VIRTUAL_ENV="$SIM_DIR/.venv"
 uv pip install -q \
     torch==2.1.0 numpy==1.24.4 numba==0.58.1 scipy==1.10.1 mujoco==3.2.3 robosuite==1.4.0 bddl==1.0.1 \
     Pillow h5py pyyaml termcolor future easydict hydra-core "gym>=0.21,<0.27" matplotlib imageio imageio-ffmpeg \
-    opencv-python-headless==4.10.0.84 vla-eval==0.9.0
+    opencv-python-headless==4.10.0.84 pyzmq==27.3.0 "msgpack>=1.2.4"
 uv pip install -q --config-setting editable_mode=compat -e "$SIM_DIR/LIBERO"
 
 mkdir -p "$SIM_DIR/config"
@@ -37,4 +37,4 @@ L="$SIM_DIR/LIBERO/libero"
 printf '%s\n' "benchmark_root: $L/libero" "bddl_files: $L/libero/bddl_files" "init_states: $L/libero/init_files" \
     "datasets: $L/datasets" "assets: $L/libero/assets" > "$SIM_DIR/config/config.yaml"
 
-"$(dirname "$0")/cloud_sim.sh" python -c "import libero.libero, robosuite, mujoco, vla_eval; print('LIBERO sim ready:', '$SIM_DIR')"
+"$(dirname "$0")/cloud_sim.sh" python -c "import libero.libero, robosuite, mujoco, zmq, msgpack; print('LIBERO sim ready:', '$SIM_DIR')"

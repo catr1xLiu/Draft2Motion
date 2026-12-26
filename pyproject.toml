@@ -6,14 +6,19 @@ readme = "README.md"
 authors = [
     { name = "catr1xLiu", email = "y3275liu@uwaterloo.ca" }
 ]
-# 3.12: LeRobot's floor; vla-eval's LeRobot server pins <3.13 (newer argparse breaks LeRobot's draccus configs).
 requires-python = ">=3.12,<3.13"
+# Our own code only. Simulators and their dependencies live in environments/*.
 dependencies = [
-    # Same version as environments/*/Dockerfile: model server and benchmark check each other's protocol.
-    "vla-eval==0.9.0",
-    # Model side (policies + LeRobot server bridge). Simulators live in environments/*, not here.
-    "lerobot[smolvla]==0.6.0",
+    # `training` adds LeRobot's dataset and training loop, which the base package leaves out.
+    "lerobot[training]==0.6.0",
+    "openai>=3.76.1",
+    # LeRobot already depends on the headless build. Do not add `opencv-python` beside it: both install `cv2`.
+    "opencv-python-headless>=4.9",
+    "msgpack>=1.2.4",
+    "pyzmq>=27.3.0",
     "torch>=2.7,<2.12",
+    "numpy>=2.2.6",
+    "scipy>=1.18.1",
 ]
 
 [project.scripts]
