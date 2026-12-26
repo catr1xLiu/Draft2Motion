@@ -5,7 +5,7 @@ renders the observation the agent sees (overlay image + text state) and logs tim
 (stepping MuJoCo, rendering, drawing, video encoding) is "sim time"; the gaps between calls are "model time".
 
 Run inside the LIBERO sim env (scripts/cloud_sim.sh):
-    python prototypes/keypose_agent/sim_daemon.py --suite libero_goal --task 5 --out runs/push_plate
+    python prototype/keypose_agent/sim_daemon.py --suite libero_goal --task 5 --out runs/push_plate
 """
 
 from __future__ import annotations
@@ -44,18 +44,46 @@ BUDGET = {"libero_spatial": 220, "libero_object": 280, "libero_goal": 300, "libe
 # 848 px width (~87 deg HFOV), B = 50 mm; Z-accuracy within +-2% (D400 datasheet). Calibration errors are per-episode.
 F_REAL, BASELINE, W_REAL = 447.0, 0.050, 848
 NOISE = {
-    "none": dict(subpix=0.0, scale_sd=0.0, scale_max=0.0, dropout=0.0, t_sd=0.0, r_sd_deg=0.0, f_sd=0.0, c_sd=0.0,
-                 artifacts=False),
-    "nominal": dict(subpix=0.08, scale_sd=0.007, scale_max=0.02, dropout=0.005, t_sd=0.003, r_sd_deg=0.4,
-                    f_sd=0.003, c_sd=1.0, artifacts=True),
-    "pessimistic": dict(subpix=0.15, scale_sd=0.015, scale_max=0.03, dropout=0.02, t_sd=0.008, r_sd_deg=1.0,
-                        f_sd=0.01, c_sd=3.0, artifacts=True),
+    "none": dict(
+        subpix=0.0,
+        scale_sd=0.0,
+        scale_max=0.0,
+        dropout=0.0,
+        t_sd=0.0,
+        r_sd_deg=0.0,
+        f_sd=0.0,
+        c_sd=0.0,
+        artifacts=False,
+    ),
+    "nominal": dict(
+        subpix=0.08,
+        scale_sd=0.007,
+        scale_max=0.02,
+        dropout=0.005,
+        t_sd=0.003,
+        r_sd_deg=0.4,
+        f_sd=0.003,
+        c_sd=1.0,
+        artifacts=True,
+    ),
+    "pessimistic": dict(
+        subpix=0.15,
+        scale_sd=0.015,
+        scale_max=0.03,
+        dropout=0.02,
+        t_sd=0.008,
+        r_sd_deg=1.0,
+        f_sd=0.01,
+        c_sd=3.0,
+        artifacts=True,
+    ),
 }
 
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Orientation: 4D [pointing_x, pointing_y, pointing_z, rotate_wrist]
 # ----------------------------------------------------------------------------------------------------------------------
+
 
 def _unit(v):
     v = np.asarray(v, dtype=float)
@@ -104,9 +132,9 @@ def rot_err_axis_angle(R_target, R_cur):
 # Episode
 # ----------------------------------------------------------------------------------------------------------------------
 
+
 class Episode:
-    def __init__(self, suite, task_id, init_idx, out, res, wrist_res, max_steps, overlay="full", noise="none",
-                 seed=0):
+    def __init__(self, suite, task_id, init_idx, out, res, wrist_res, max_steps, overlay="full", noise="none", seed=0):
         self.out = out
         self.noise_level = noise
         self.nz = NOISE[noise]
@@ -164,7 +192,7 @@ class Episode:
 
     def depth_sigma(self, Z):
         """Per-pixel depth noise (m) of the modelled stereo camera at range Z (m)."""
-        return Z ** 2 * self.nz["subpix"] / (F_REAL * BASELINE)
+        return Z**2 * self.nz["subpix"] / (F_REAL * BASELINE)
 
     def corrupt_depth(self, Z):
         """Stereo-depth artefacts: per-episode scale bias, spatially correlated noise, stereo occlusion shadows left of
@@ -272,7 +300,9 @@ class Episode:
             "noise_level": self.noise_level,
             "depth_scale_error_pct": round(100 * (self.depth_scale - 1), 2),
             "extrinsic_err_mm": round(1000 * float(np.linalg.norm(self.t_wc - self.t_true)), 1),
-            "extrinsic_err_deg": round(float(np.degrees(np.linalg.norm(cv2.Rodrigues(self.R_true.T @ self.R_wc)[0]))), 2),
+            "extrinsic_err_deg": round(
+                float(np.degrees(np.linalg.norm(cv2.Rodrigues(self.R_true.T @ self.R_wc)[0]))), 2
+            ),
             "focal_err_pct": round(100 * (self.K[0, 0] / self.K_true[0, 0] - 1), 2),
             "query_error_mm": self.measure_query_error(),
             "task_origin_world": self.origin.round(4).tolist(),
@@ -294,7 +324,7 @@ class Episode:
             return best[1]
         # No box named "table" (e.g. living-room scenes use a mesh): dominant horizontal surface in true depth.
         _, dt, _ = self.images(true_depth=True)
-        vv, uu = np.mgrid[0:self.res:4, 0:self.res:4]
+        vv, uu = np.mgrid[0 : self.res : 4, 0 : self.res : 4]
         z = dt[vv, uu].ravel()
         rays = np.c_[uu.ravel(), vv.ravel(), np.ones(z.size)] @ np.linalg.inv(self.K_true).T
         P = (rays * z[:, None]) @ self.R_true.T + self.t_true
@@ -318,7 +348,7 @@ class Episode:
         u, v = int(round(uv[0])), int(round(uv[1]))
         if not (0 <= u < self.res and 0 <= v < self.res):
             return None, 0
-        w = depth[max(0, v - patch):v + patch + 1, max(0, u - patch):u + patch + 1]
+        w = depth[max(0, v - patch) : v + patch + 1, max(0, u - patch) : u + patch + 1]
         valid = w[w > 0]
         if len(valid) < min(5, w.size):
             return None, len(valid)
@@ -345,8 +375,13 @@ class Episode:
             vecs.append(Pn - Pt)
         e = 1000 * np.array(errs)
         v = 1000 * np.array(vecs)
-        return {"n": len(e), "median": round(float(np.median(e)), 1), "p90": round(float(np.percentile(e, 90)), 1),
-                "max": round(float(e.max()), 1), "mean_bias_xyz": v.mean(0).round(1).tolist()}
+        return {
+            "n": len(e),
+            "median": round(float(np.median(e)), 1),
+            "p90": round(float(np.percentile(e, 90)), 1),
+            "max": round(float(e.max()), 1),
+            "mean_bias_xyz": v.mean(0).round(1).tolist(),
+        }
 
     def cam_depth(self, Pw):
         return ((np.atleast_2d(Pw) - self.t_wc) @ self.R_wc)[:, 2]
@@ -360,7 +395,7 @@ class Episode:
         return (rays * z[:, None]) @ self.R_wc.T + self.t_wc
 
     def backproject_grid(self, depth, stride=4):
-        vv, uu = np.mgrid[0:self.res:stride, 0:self.res:stride]
+        vv, uu = np.mgrid[0 : self.res : stride, 0 : self.res : stride]
         uv = np.c_[uu.ravel(), vv.ravel()].astype(float)
         P = self.backproject(uv, depth)
         return P[P[:, 2] < self.t_wc[2] - 0.05]
@@ -482,7 +517,9 @@ class Episode:
             d.line([(0, t), (L, t)], fill=(255, 255, 255), width=1)
             if t % 64 == 0 and t > 0:
                 d.text((t - 9, L), str(t), font=self.font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
-                d.text((L + 1, t - 7), str(t), font=self.font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+                d.text(
+                    (L + 1, t - 7), str(t), font=self.font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0)
+                )
         return np.asarray(pil)
 
     def draw_minimal(self, img):
@@ -499,7 +536,9 @@ class Episode:
             d.line([(0, t), (L, t)], fill=(255, 255, 255), width=1)
             if t % 64 == 0 and t > 0:
                 d.text((t - 9, L), str(t), font=self.font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
-                d.text((L + 1, t - 7), str(t), font=self.font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+                d.text(
+                    (L + 1, t - 7), str(t), font=self.font, fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0)
+                )
         return np.asarray(pil)
 
     def annotate_wrist(self, img):
@@ -519,8 +558,14 @@ class Episode:
         a, b = proj(p + 0.03 * R[:, 0])[0], proj(p - 0.03 * R[:, 0])[0]
         d.line([tuple(a), tuple(b)], fill=(255, 220, 0), width=3)
         d.ellipse([c[0] - 7, c[1] - 7, c[0] + 7, c[1] + 7], outline=(255, 0, 255), width=3)
-        d.text((8, 6), "wrist cam | magenta: TCP (fingertip centre) | yellow: finger closing axis", font=self.font,
-               fill=(255, 255, 255), stroke_width=2, stroke_fill=(0, 0, 0))
+        d.text(
+            (8, 6),
+            "wrist cam | magenta: TCP (fingertip centre) | yellow: finger closing axis",
+            font=self.font,
+            fill=(255, 255, 255),
+            stroke_width=2,
+            stroke_fill=(0, 0, 0),
+        )
         return np.asarray(pil)
 
     def depth_vis(self, depth):
@@ -547,7 +592,9 @@ class Episode:
         ov = self.draw_overlay(rgb, depth)
         self.writers["raw"].append_data(rgb)
         self.writers["depth"].append_data(self.depth_vis(depth))
-        self.writers["overlay"].append_data(np.vstack([ov, self.text_panel(self.res, "last tool call: " + self.last_call)]))
+        self.writers["overlay"].append_data(
+            np.vstack([ov, self.text_panel(self.res, "last tool call: " + self.last_call)])
+        )
 
     # -------------------------------------------------------------- acting -----------------------------------------
     def _step(self, action, record=True):
@@ -643,8 +690,12 @@ class Episode:
             self.stalled = False
             n, dp, dr = self.go_to(self.to_world(pos), R_t, speed=float(kp.get("speed", 1.0)))
             self.n_keyposes += 1
-            rec = {"keypose": i, "steps": n, "pos_err_mm": round(1000 * float(np.linalg.norm(dp)), 1),
-                   "rot_err_deg": round(float(np.degrees(np.linalg.norm(dr))), 1)}
+            rec = {
+                "keypose": i,
+                "steps": n,
+                "pos_err_mm": round(1000 * float(np.linalg.norm(dp)), 1),
+                "rot_err_deg": round(float(np.degrees(np.linalg.norm(dr))), 1),
+            }
             if self.stalled:
                 rec["warning"] = "stopped short: motion stalled (blocked by contact?)"
             elif n >= MAX_STEPS_PER_KEYPOSE:
@@ -670,20 +721,37 @@ class Episode:
             P, nvalid = self.query_world(uv, depth)
             lab = f"q{len(self.queries)}"
             if P is None:
-                out.append({"label": lab, "pixel": uv, "xyz_task": None,
-                            "source": f"invalid depth (only {nvalid}/25 valid pixels in the 5x5 patch)"})
+                out.append(
+                    {
+                        "label": lab,
+                        "pixel": uv,
+                        "xyz_task": None,
+                        "source": f"invalid depth (only {nvalid}/25 valid pixels in the 5x5 patch)",
+                    }
+                )
                 continue
             t = self.to_task(P)
             self.queries.append((lab, tuple(map(float, uv)), t))
             src = "depth camera, median of 5x5 patch"
             if self.noise_level != "none":
                 Z = float(((P - self.t_wc) @ self.R_wc)[2])
-                src += f"; per-pixel depth noise ~{1000 * self.depth_sigma(Z):.0f} mm at {Z:.2f} m, plus calibration error"
+                src += (
+                    f"; per-pixel depth noise ~{1000 * self.depth_sigma(Z):.0f} mm at {Z:.2f} m, plus calibration error"
+                )
             out.append({"label": lab, "pixel": uv, "xyz_task": [round(float(v), 3) for v in t], "source": src})
             Pt, _ = self.query_world(uv, dtrue, self.R_true, self.t_true, self.K_true, patch=0)
             if Pt is not None:
-                gt.write(json.dumps({"label": lab, "pixel": uv, "err_mm": round(1000 * float(np.linalg.norm(P - Pt)), 1),
-                                     "err_vec_mm": (1000 * (P - Pt)).round(1).tolist()}) + "\n")
+                gt.write(
+                    json.dumps(
+                        {
+                            "label": lab,
+                            "pixel": uv,
+                            "err_mm": round(1000 * float(np.linalg.norm(P - Pt)), 1),
+                            "err_vec_mm": (1000 * (P - Pt)).round(1).tolist(),
+                        }
+                    )
+                    + "\n"
+                )
         gt.close()
         return {"points": out}
 
@@ -757,20 +825,35 @@ def main():
             t1 = time.time()
             timing["sim_busy_s"] += t1 - t0
             timing["t_last_reply"] = t1
-            log.write(json.dumps({"t_recv": t0, "t_reply": t1, "tool": tool, "args": args,
-                                  "reply": {k: v for k, v in reply.items() if k != "trace"},
-                                  "steps": ep.steps, "success": ep.success}) + "\n")
+            log.write(
+                json.dumps(
+                    {
+                        "t_recv": t0,
+                        "t_reply": t1,
+                        "tool": tool,
+                        "args": args,
+                        "reply": {k: v for k, v in reply.items() if k != "trace"},
+                        "steps": ep.steps,
+                        "success": ep.success,
+                    }
+                )
+                + "\n"
+            )
             log.flush()
             if ep.steps >= 2 * ep.max_steps and not ep.success:
                 reply["ended"] = "hard stop at 2x the step budget"
             if ep.success or tool == "end" or "ended" in reply:
                 total = t1 - timing["t_first_call"]
                 summary = {
-                    "instruction": ep.instruction, "success": ep.success,
+                    "instruction": ep.instruction,
+                    "success": ep.success,
                     "success_within_budget": bool(ep.success and ep.steps <= ep.max_steps),
-                    "step_budget": ep.max_steps, "env_steps": ep.steps,
-                    "calls": ep.n_calls, "keyposes": ep.n_keyposes,
-                    "wall_total_s": round(total, 1), "sim_busy_s": round(timing["sim_busy_s"], 1),
+                    "step_budget": ep.max_steps,
+                    "env_steps": ep.steps,
+                    "calls": ep.n_calls,
+                    "keyposes": ep.n_keyposes,
+                    "wall_total_s": round(total, 1),
+                    "sim_busy_s": round(timing["sim_busy_s"], 1),
                     "model_time_s": round(total - timing["sim_busy_s"], 1),
                     "calibration": ep.calib,
                 }

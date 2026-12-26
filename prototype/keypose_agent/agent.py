@@ -1,11 +1,12 @@
 """One tool call to the running sim_daemon (the agent's only way to act). Prints the JSON reply.
 
-    python agent.py RUN_DIR observe
-    python agent.py RUN_DIR move_eef '{"keyposes": [{"pos": [0.1, 0, 0.15], "point": [0, 0, -1], "wrist": 0}], "note": "..."}'
-    python agent.py RUN_DIR query_points '{"pixels": [[256, 300]]}'
-    python agent.py RUN_DIR wait '{"steps": 10}'
-    python agent.py RUN_DIR end '{"reason": "give up: ..."}'
+python agent.py RUN_DIR observe
+python agent.py RUN_DIR move_eef '{"keyposes": [{"pos": [0.1, 0, 0.15], "point": [0, 0, -1], "wrist": 0}], "note": "..."}'
+python agent.py RUN_DIR query_points '{"pixels": [[256, 300]]}'
+python agent.py RUN_DIR wait '{"steps": 10}'
+python agent.py RUN_DIR end '{"reason": "give up: ..."}'
 """
+
 import json
 import os
 import sys
