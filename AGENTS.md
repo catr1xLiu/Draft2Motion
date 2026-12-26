@@ -39,6 +39,19 @@ docker build -t draft2motion-libero environments/libero
 - State the unit and origin of every constant. State the coordinate frame of every pose, point and direction.
 - Write math in LaTeX (`$...$` inline, `$$...$$` display), not Unicode symbols. A docstring that contains backslashes must be a raw string (`r"""`).
 - Ruff decides the code layout, at 120 characters per line. Do not align or wrap code by hand, and do not use `# fmt: off`.
+- The trailing comma is the one layout choice left to you. Ruff keeps every argument on its own line when the last one ends in a comma. If one call in a group of similar calls has to be split, add the comma to all of them, so that they keep the same shape. The same goes for signatures and collections.
+
+  ```python
+  left.move_to(
+      interpolate(left.current_pose, relative_pose(chassis.current_pose, grasp_pose), approach_fraction),
+      slow_limits_near_contact,
+  )
+  right.move_to(
+      home_pose,
+      limits,
+  )
+  ```
+
 - Ruff does not wrap prose. In docstrings and comments, fill each line up to 120 characters and break only between sentences. Give a longer sentence a line of its own.
 
 ### Docstrings
