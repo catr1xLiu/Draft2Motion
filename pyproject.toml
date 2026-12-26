@@ -22,3 +22,20 @@ actionedit4vlm = "actionedit4vlm:main"
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.pyright]
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+# Prototype code imports simulator packages that are not installed in .venv.
+exclude = ["prototype*", "**/__pycache__", "**/.*"]
