@@ -34,6 +34,16 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+# Simulators that run in this environment, for testing code against the contract. Only prototype code imports them.
+sim = [
+    # The commit of environments/robocasa365. The PyPI releases need mink 0.0.5, which needs numpy<2.
+    "robosuite @ git+https://github.com/ARISE-Initiative/robosuite.git@5ce6643f3092639d08f7b0f90ed1c6a84f50552c",
+]
+
+[tool.uv]
+default-groups = ["dev", "sim"]
+# robosuite asks for opencv-python, which installs the same cv2 as LeRobot's opencv-python-headless.
+override-dependencies = ["opencv-python; sys_platform == 'never'"]
 
 [tool.ruff]
 line-length = 120
