@@ -204,6 +204,13 @@ class RoboCasaManipulator:
         """In a straight line, without avoiding obstacles. Done within 5 mm and 2 degrees."""
         return self._episode.start_motion("move_arm", goal=_to_matrix(pose))
 
+    def move_home(self) -> RoboCasaMotion:
+        """
+        Back to the posture the arm starts in, turning every joint at once. Not in the contract: it undoes a wrist that
+        move_to() has turned against its joint limits, from where straight lines can no longer lead out.
+        """
+        return self._episode.start_motion("move_arm_home")
+
     def servo(self, pose: Pose) -> None:
         """Takes effect in the next step(), and interrupts a running move_to()."""
         self._episode.call("servo_arm", goal=_to_matrix(pose))
@@ -273,8 +280,9 @@ class RoboCasaServer(RobotSimulationServer):
     """
     One simulator container. It starts when this is made, and is removed by close(), at the end of a `with` block, or
     when Python exits.
-    Tasks are the 50 target tasks of RoboCasa365. Kitchens and objects come from `split`, which the benchmark's own
-    evaluations set to "pretrain".
+    Tasks are those of one of RoboCasa365's task sets: by default "target50", its 50 target tasks, or "pretrain300", those
+    it trains on, or "all_tasks". Kitchens and objects come from `split`: "pretrain" has the kitchens RoboCasa trains in,
+    and "target" its 10 held-out kitchens.
     With `gpu`, cameras render on the NVIDIA GPU, some 80 times faster than on the CPU, with slightly different pixels.
     With `window`, each episode shows on the host's X display, at real time at most. With `video_folder`, each episode is
     written there as an mp4, from behind the robot and from its hand. Neither changes what the robot observes, but the
@@ -288,8 +296,9 @@ class RoboCasaServer(RobotSimulationServer):
         gpu: bool = False,
         window: bool = False,
         video_folder: Path | None = None,
+        task_set: str = "target50",
     ) -> None:
-        self._split, self._camera_size = split, camera_size
+        self._split, self._camera_size, self._task_set = split, camera_size, task_set
         docker_arguments = [*(GPU_ARGUMENTS if gpu else ())]
         server_arguments: list[str] = []
         if window:
@@ -366,13 +375,16 @@ class RoboCasaServer(RobotSimulationServer):
         return result.stdout + result.stderr
 
     def tasks(self) -> list[Task]:
-        return [Task(entry["name"], entry["time_limit"]) for entry in self._connection.call("tasks")]
+        entries = self._connection.call("tasks", task_set=self._task_set)
+        return [Task(entry["name"], entry["time_limit"]) for entry in entries]
 
     def task(self, name: str) -> Task:
         """The task with this name. Raises ValueError for a name that is not one of tasks()."""
         tasks = {task.name: task for task in self.tasks()}
         if name not in tasks:
-            raise ValueError(f"{name} is not a RoboCasa365 target task. Choose from: {', '.join(tasks)}")
+            raise ValueError(
+                f"{name} is not in RoboCasa365's task set {self._task_set}. Choose from: {', '.join(tasks)}"
+            )
         return tasks[name]
 
     def load(self, task: Task | str) -> RoboCasaSimulator:
@@ -382,6 +394,12 @@ class RoboCasaServer(RobotSimulationServer):
         """
         if isinstance(task, str):
             task = self.task(task)
-        self._connection.call("load", task=task.name, split=self._split, camera_size=self._camera_size)
+        self._connection.call(
+            "load",
+            task=task.name,
+            split=self._split,
+            camera_size=self._camera_size,
+            task_set=self._task_set,
+        )
         names = ("robot0_agentview_left", "robot0_agentview_right", "robot0_eye_in_hand")
         return RoboCasaSimulator(self._connection, task, names)

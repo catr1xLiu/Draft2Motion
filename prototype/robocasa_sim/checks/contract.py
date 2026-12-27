@@ -17,6 +17,8 @@ from prototype.robocasa_sim import RoboCasaServer, RoboCasaSimulator
 from draft2motion.spatial import Pose, Twist, displacement, net_pose, relative_pose, yaw_pitch_roll
 from draft2motion.types import CameraObservation, MotionStatus, RobotObservation
 
+TORSO_QPOS = 3  # index in qpos of the lift between the base and the arm, after the base's three joints
+
 
 def expect(condition: bool, message: str) -> None:
     print(("ok    " if condition else "FAIL  ") + message, flush=True)
@@ -70,6 +72,7 @@ def check_episode(server: RoboCasaServer, simulator: RoboCasaSimulator, seed: in
 def check_arm(server: RoboCasaServer, simulator: RoboCasaSimulator, seed: int, out: Path) -> None:
     arm = simulator.manipulators[0]
     home = arm.current_pose
+    torso = simulator.get_observation().other["qpos"][TORSO_QPOS]
     print("      gripper pose relative to robot:", home.translation.round(3), "\n", home.rotation.round(2))
     targets = {
         "back 10 cm": Pose(home.translation + [-0.10, 0, 0], home.rotation),
@@ -121,6 +124,16 @@ def check_arm(server: RoboCasaServer, simulator: RoboCasaSimulator, seed: int, o
     expect(bool(shift < 0.01), f"the chassis moved {shift * 1000:.1f} mm meanwhile")
     status = simulator.run(arm.move_to(Pose(np.array([2.5, 0.0, 1.0]), home.rotation)), timeout=20.0)
     expect(status == MotionStatus.STALLED, f"move_to out of reach: {status.name}")
+    status = simulator.run(arm.move_home(), timeout=20.0)
+    back = np.linalg.norm(arm.current_pose.translation - home.translation)
+    expect(
+        status == MotionStatus.DONE and back < 0.01,
+        f"move_home then: {status.name}, {back * 1000:.1f} mm from the start",
+    )
+    status = simulator.run(arm.move_to(targets["back 10 cm"]))
+    expect(status == MotionStatus.DONE, f"move_to back 10 cm after move_home: {status.name}")
+    sink = abs(simulator.get_observation().other["qpos"][TORSO_QPOS] - torso)
+    expect(bool(sink < 0.002), f"the torso held its height, within {sink * 1000:.1f} mm")
     save_images(simulator.get_observation(), out, "arm")
 
 

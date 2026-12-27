@@ -29,6 +29,10 @@ CHASSIS_LEAD = 0.15  # m or rad, how far the chassis may trail the path before t
 CHASSIS_TOLERANCE = 0.01  # m
 CHASSIS_TURN_TOLERANCE = 0.015  # rad
 STALL_TIME = 0.5  # s without progress
+ELBOW_LIMIT = -0.5  # rad, of the Panda's elbow, whose own limit at -0.07 is a straight arm
+JOINT_SPEED = 0.8  # rad/s, peak speed of the joint that turns furthest along a move_home
+JOINT_GAIN = 100.0  # 1/s^2, of the joint servo a move_home uses, critically damped and scaled by the mass matrix
+JOINT_TOLERANCE = 0.02  # rad
 
 
 def matrix(position: np.ndarray, rotation: np.ndarray) -> np.ndarray:
@@ -220,17 +224,45 @@ class FollowPath:
             self._chassis.hold()
 
 
+def hold_torso(env: Any) -> None:
+    """
+    Holds the lift between the base and the arm, which carries the arm and the shoulder cameras, at its starting height.
+    RoboCasa's own controller takes its goal as a change from where the torso is, so under a load it would sink at every
+    tick and stay down.
+    """
+    controller = env.robots[0].composite_controller.part_controllers["torso"]
+    controller.set_goal = lambda action: None
+    controller.goal_qpos = env.sim.data.qpos[controller.qpos_index].copy()
+
+
 class Arm(Device):
-    """The Panda under RoboCasa's operational-space controller, which is given absolute goals in place of deltas."""
+    """
+    The Panda under RoboCasa's operational-space controller, which is given absolute goals in place of deltas.
+    Its elbow stops short of straight: a straight arm is singular, so the controller could not bend it again, and every
+    later motion would stall. A move_home instead servos the joints, which undoes a wrist the controller has contorted.
+    """
 
     def __init__(self, env: Any, chassis: Chassis) -> None:
         self._data = env.sim.data._data
         self._chassis = chassis
         self._controller = env.robots[0].composite_controller.part_controllers["right"]
         self._controller.set_goal = lambda action: None
-        self._grip = env.sim.model._model.site("gripper0_right_grip_site").id
-        self._mount = env.sim.model._model.site("robot0_right_center").id
+        model = env.sim.model._model
+        self._grip = model.site("gripper0_right_grip_site").id
+        self._mount = model.site("robot0_right_center").id
+        model.jnt_range[model.joint("robot0_joint4").id, 1] = ELBOW_LIMIT
+        self._joints = self._controller.qpos_index
+        self.home_joints = self.joints
+        self.joint_goal: np.ndarray | None = None
+        operational_space = self._controller.run_controller
+        self._controller.run_controller = lambda: (
+            operational_space() if self.joint_goal is None else self._joint_servo()
+        )
         self.goal = self.pose
+
+    @property
+    def joints(self) -> np.ndarray:
+        return self._data.qpos[self._joints].copy()
 
     @property
     def pose(self) -> np.ndarray:
@@ -244,12 +276,26 @@ class Arm(Device):
         self.interrupt()
         return self.start(MoveArm(self, goal))
 
+    def move_home(self) -> Motion:
+        self.interrupt()
+        return self.start(MoveJoints(self, self.home_joints))
+
     def servo(self, goal: np.ndarray) -> None:
         self.interrupt()
         self.goal = goal
 
     def hold(self) -> None:
+        self.joint_goal = None
         self.goal = self.pose
+
+    def _joint_servo(self) -> np.ndarray:
+        """Torques that take the joints to joint_goal, in place of those of the operational-space controller."""
+        controller = self._controller
+        controller.update(force=True)
+        error = self.joint_goal - controller.joint_pos
+        acceleration = JOINT_GAIN * error - 2 * np.sqrt(JOINT_GAIN) * controller.joint_vel
+        controller.torques = controller.mass_matrix @ acceleration + controller.torque_compensation
+        return controller.torques
 
     def apply(self) -> None:
         """Hands the goal to the controller, no further ahead of the arm than RoboCasa's own actions can ask."""
@@ -287,6 +333,33 @@ class MoveArm:
         if distance < ARM_TOLERANCE and angle < ARM_TURN_TOLERANCE:
             self.status = DONE
         elif self._stall.stalled(float(distance + 0.1 * angle), dt):
+            self.status = STALLED
+            self._arm.hold()
+
+
+class MoveJoints:
+    """Every joint in a straight line to its goal, with a minimum-jerk speed profile. A stalled arm rests where it stopped."""
+
+    def __init__(self, arm: Arm, goal: np.ndarray) -> None:
+        self.status = RUNNING
+        self._arm, self._start, self._goal = arm, arm.joints, goal
+        peak_over_mean = 1.875  # of a minimum-jerk profile
+        self._duration = max(peak_over_mean * float(np.abs(goal - self._start).max()) / JOINT_SPEED, 1e-3)
+        self._time = 0.0
+        self._stall = StallDetector(progress=0.002)
+
+    def advance(self, dt: float) -> None:
+        self._time += dt
+        fraction = min(self._time / self._duration, 1.0)
+        progress = 10 * fraction**3 - 15 * fraction**4 + 6 * fraction**5
+        self._arm.joint_goal = self._start + progress * (self._goal - self._start)
+        if fraction < 1.0:
+            return
+        error = float(np.abs(self._goal - self._arm.joints).max())
+        if error < JOINT_TOLERANCE:
+            self.status = DONE
+            self._arm.hold()
+        elif self._stall.stalled(error, dt):
             self.status = STALLED
             self._arm.hold()
 

@@ -10,7 +10,7 @@ import motions
 import mujoco
 import numpy as np
 import robocasa  # noqa: F401, registers the environments
-from robocasa.utils.dataset_registry import TARGET_TASKS
+from robocasa.utils.dataset_registry import TARGET_TASKS, TASK_SET_REGISTRY
 from robocasa.utils.dataset_registry_utils import get_task_horizon
 from robocasa.utils.env_utils import create_env
 
@@ -27,9 +27,19 @@ CAMERA_AXES = np.array([[0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.0, 0.0]])
 "Rotation from the contract's camera axes (x along the view, y left, z up) to MuJoCo's (x right, y up, z backward)"
 
 
-def benchmark_tasks() -> list[dict[str, Any]]:
-    """The 50 target tasks of RoboCasa365, in the order of its registry."""
-    names = [name for group in ("atomic_seen", "composite_seen", "composite_unseen") for name in TARGET_TASKS[group]]
+def benchmark_tasks(task_set: str = "target50") -> list[dict[str, Any]]:
+    """
+    The tasks of one of RoboCasa365's task sets, such as "target50", its 50 target tasks, or "pretrain300", those it
+    trains on. Target tasks come in the order of its registry, grouped as atomic_seen, composite_seen, composite_unseen.
+    """
+    if task_set == "target50":
+        names = [
+            name for group in ("atomic_seen", "composite_seen", "composite_unseen") for name in TARGET_TASKS[group]
+        ]
+    elif task_set in TASK_SET_REGISTRY:
+        names = list(TASK_SET_REGISTRY[task_set])
+    else:
+        raise ValueError(f"{task_set} is not a RoboCasa365 task set. Choose from: {', '.join(TASK_SET_REGISTRY)}")
     return [{"name": name, "time_limit": get_task_horizon(name) / BENCHMARK_RATE} for name in names]
 
 
@@ -167,10 +177,11 @@ class Simulation:
         camera_size: int,
         window: bool = False,
         video_folder: Path | None = None,
+        task_set: str = "target50",
     ) -> None:
-        limits = {entry["name"]: entry["time_limit"] for entry in benchmark_tasks()}
+        limits = {entry["name"]: entry["time_limit"] for entry in benchmark_tasks(task_set)}
         if task not in limits:
-            raise ValueError(f"{task} is not a RoboCasa365 target task.")
+            raise ValueError(f"{task} is not in RoboCasa365's task set {task_set}.")
         self._time_limit = limits[task]
         self._camera_size = camera_size
         self._env = create_env(task, split=split)
@@ -192,6 +203,7 @@ class Simulation:
         self._chassis = motions.Chassis(self._env)
         self._arm = motions.Arm(self._env, self._chassis)
         self._gripper = motions.Gripper(self._env)
+        motions.hold_torso(self._env)
         self._cameras = {name: Camera(self._env, name, self._camera_size) for name in CAMERAS}
         self._motions: dict[int, motions.Motion] = {}
         self._steps = self._frames = 0
@@ -293,6 +305,10 @@ class Simulation:
     def move_arm(self, goal: np.ndarray) -> dict[str, Any]:
         self._require_ready()
         return self._started(self._arm.move_to(goal))
+
+    def move_arm_home(self) -> dict[str, Any]:
+        self._require_ready()
+        return self._started(self._arm.move_home())
 
     def servo_arm(self, goal: np.ndarray) -> dict[str, Any]:
         self._require_ready()

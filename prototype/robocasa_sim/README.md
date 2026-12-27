@@ -24,7 +24,7 @@ server.close()
 | `wire.py` | both | Message format |
 | `server.py` | container | Request loop |
 | `simulation.py` | container | Clock, cameras, success check |
-| `motions.py` | container | `move_to`, `servo`, `move`, `path_find`, `drive` |
+| `motions.py` | container | `move_to`, `servo`, `move_home`, `move`, `path_find`, `drive` |
 | `navigation.py` | container | Collision-free paths for the chassis |
 | `__init__.py` | host | `from prototype.robocasa_sim import RoboCasaServer` |
 
@@ -36,11 +36,15 @@ A window needs about 3 GB of GPU memory, since the kitchen's textures load twice
 
 ## Choices the contract leaves open
 
-- **Tasks** are the 50 target tasks, in `pretrain` kitchens, as in RoboCasa's own evaluation. The time limit is the registry's horizon at 20 Hz.
+- **Tasks** are by default the 50 target tasks, in `pretrain` kitchens. `RoboCasaServer(task_set="pretrain300")` offers the tasks RoboCasa trains on instead, and `split="target"` its 10 held-out kitchens. The time limit is the registry's horizon at 20 Hz.
 - **Clocks**: physics runs at 2 ms. 1/30 s is not a multiple of that, so a frame falls on the nearest step, and 30 frames are exactly 1 s. Fixtures and success are still updated at the benchmark's 20 Hz.
 - **Robot frame**: on the floor below the arm's mount, x forward. `path_find` takes a pose in the kitchen's frame. `drive` takes a velocity along the robot's own axes and holds it.
 - **Gripper frame**: robosuite's grip site. z points out of the hand, and the fingers travel along x.
 - **Control**: RoboCasa's own controllers and gains, but with absolute goals. A goal is never further ahead than RoboCasa's largest action, 5 cm or 0.5 rad.
+- **Torso**: held at its starting height. RoboCasa's controller takes it as a change from where the torso is, so a push on the arm would lower it, and the shoulder cameras with it, for good.
+- **Elbow**: stops at -0.5 rad, short of straight. A straight arm is singular, and the operational-space controller could never bend it again, so one move out of reach would stall every later one.
+- **Reach**: about 0.3 to 0.75 m from the arm's vertical axis with the hand pointing down, at heights of 0.7 to 1.25 m. A hand pointing forward reaches low only to the side. Measured with `move_to` from the start posture, with contacts off.
+- **`move_home()`**, not in the contract: servos every joint back to the start posture. Straight-line `move_to` cannot undo a wrist the controller has turned against its joint limits.
 - **Stalled**: an arm rests where it stopped. A gripper keeps squeezing.
 - **Chassis friction**: the base ignores commands below 0.25 m/s, so `drive` adds that offset.
 

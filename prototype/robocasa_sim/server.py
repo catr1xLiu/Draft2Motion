@@ -23,7 +23,7 @@ class Server:
 
     def handle(self, method: str, arguments: dict[str, Any]) -> Any:
         if method == "tasks":
-            return benchmark_tasks()
+            return benchmark_tasks(**arguments)
         if method == "load":
             return self._load(**arguments)
         if self._simulation is None:
@@ -41,10 +41,10 @@ class Server:
             simulation, self._simulation = self._simulation, None
             simulation.close()
 
-    def _load(self, task: str, split: str, camera_size: int) -> None:
+    def _load(self, task: str, split: str, camera_size: int, task_set: str = "target50") -> None:
         if self._simulation is not None:
             raise RuntimeError("Another simulator is open. Close it first.")
-        self._simulation = Simulation(task, split, camera_size, self._window, self._video_folder)
+        self._simulation = Simulation(task, split, camera_size, self._window, self._video_folder, task_set)
 
 
 def stop(number: int, frame: object) -> None:
