@@ -1,5 +1,5 @@
 """
-Host-side checks of the contract, one group per process: python checks/contract.py {episode,arm,camera,chassis} [--task NAME] [--seed N]
+Host-side checks of the contract, one group per process: python checks/contract.py {episode,arm,camera,chassis,sensors} [--task NAME] [--seed N]
 Prints what it measured, and fails on the first broken expectation.
 """
 
@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[3]))
-from prototype.robocasa_sim import RoboCasaServer, RoboCasaSimulator
+from prototype.robocasa_sim import NONE, REALISTIC, RoboCasaServer, RoboCasaSimulator
 
 from draft2motion.spatial import Pose, Twist, displacement, net_pose, relative_pose, yaw_pitch_roll
 from draft2motion.types import CameraObservation, MotionStatus, RobotObservation
@@ -63,7 +63,7 @@ def check_episode(server: RoboCasaServer, simulator: RoboCasaSimulator, seed: in
     wall = time.perf_counter() - started
     expect(abs(simulator.sim_time() - 1.0) < 1e-9, f"30 steps take {simulator.sim_time():.4f} s of simulated time")
     print(f"      30 steps: {wall:.2f} s wall, {simulator.sim_cpu_time():.2f} s CPU")
-    expect(simulator.success_time() is None, "an idle robot does not succeed")
+    expect(simulator.success_time() is None and simulator.passed_time() is None, "an idle robot does not succeed")
     simulator.close()
     server.load(simulator.task).close()
     expect(True, "close() lets the server load again")
@@ -208,7 +208,35 @@ def check_chassis(server: RoboCasaServer, simulator: RoboCasaSimulator, seed: in
         expect(True, f"path_find into the counter raises ValueError: {error}")
 
 
-CHECKS = {"episode": check_episode, "arm": check_arm, "camera": check_camera, "chassis": check_chassis}
+def check_sensors(server: RoboCasaServer, simulator: RoboCasaSimulator, seed: int, out: Path) -> None:
+    """This group runs with the default sensor errors, and the others with exact cameras."""
+    first = dict(simulator.get_observation().camera_observations)
+    depths = {name: camera.depth for name, camera in first.items()}
+    save_images(simulator.get_observation(), out, "sensors")
+    _, again = simulator.reset(seed)
+    for name, camera in again.camera_observations.items():
+        expect(np.array_equal(camera.depth, depths[name]), f"the same seed gives {name} the same depth")
+        expect(np.allclose(camera.pose.translation, first[name].pose.translation), "and the same reported pose")
+        missing = float((depths[name] == 0).mean())
+        expect(
+            0.01 < missing < 0.6, f"{100 * missing:.0f}% of its depth is missing"
+        )  # a steel door fills a third of one
+    stale = simulator.get_observation().camera_observations[simulator.cameras[0].name]
+    simulator.step()
+    try:
+        stale.depth
+        expect(False, "depth read after the next step() raises RuntimeError")
+    except RuntimeError as error:
+        expect(True, f"depth read after the next step() raises RuntimeError: {error}")
+
+
+CHECKS = {
+    "episode": check_episode,
+    "arm": check_arm,
+    "camera": check_camera,
+    "chassis": check_chassis,
+    "sensors": check_sensors,
+}
 
 
 def main() -> None:
@@ -222,7 +250,8 @@ def main() -> None:
     parser.add_argument("--gpu", action="store_true")
     options = parser.parse_args()
     begun = time.perf_counter()
-    with RoboCasaServer(gpu=options.gpu) as server:
+    sensors = REALISTIC if options.check == "sensors" else NONE
+    with RoboCasaServer(gpu=options.gpu, sensors=sensors) as server:
         tasks = {task.name: task for task in server.tasks()}
         expect(len(tasks) == 50, f"{len(tasks)} tasks")
         simulator = server.load(tasks[options.task])

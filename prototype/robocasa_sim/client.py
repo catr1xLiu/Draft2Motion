@@ -17,6 +17,7 @@ from typing import Any, Self
 import numpy as np
 import zmq
 from numpy.typing import NDArray
+from .sensors import NONE, REALISTIC, CameraFaults, SensorErrors
 from .wire import pack, unpack
 
 from draft2motion.spatial import Pose, Twist
@@ -35,6 +36,7 @@ GPU_ARGUMENTS = ("--gpus", "all", "--env", "NVIDIA_DRIVER_CAPABILITIES=all")
 GPU_ARGUMENTS += ("--env", "MUJOCO_GL=egl", "--env", "PYOPENGL_PLATFORM=egl")
 X_SOCKETS = "/tmp/.X11-unix"  # where X servers listen, on the host and in the container
 START_TIMEOUT = 120.0  # s, for the container to answer
+FRAME_RATE = 30  # Hz, of observations. Set by RobotSimulator.step()
 CALL_TIMEOUT = 600.0  # s, for one call. A reset may build several kitchens before one is valid
 STOP_TIMEOUT = 10  # s, for the simulator to close its window and complete its video before it is killed
 LIVENESS_PERIOD = 1.0  # s, between checks that the simulator still runs, while a call waits
@@ -217,25 +219,52 @@ class RoboCasaManipulator:
 
 
 class RoboCasaCamera:
+    """An RGB-D camera on the robot, with the errors that `faults` gives it, if any."""
+
     def __init__(self, episode: Episode, connection: Connection, name: str) -> None:
         self._episode, self._connection = episode, connection
+        self._faults: CameraFaults | None = None
         self.name = name
 
     @property
     def current_observation(self) -> CameraObservation:
         """Rendered on request, so a new mount error shows at once."""
-        return _to_camera_observation(self._connection.call("observe_camera", name=self.name))
+        return self.perceive(self._connection.call("observe_camera", name=self.name))
 
     def set_mount_error(self, error: Pose) -> None:
-        """Lasts until reset()."""
+        """Lasts until reset(). Replaces the mount error of the server's SensorErrors."""
         self._connection.call("set_mount_error", name=self.name, error=_to_matrix(error))
+        self._episode.call("observe")
+
+    def set_faults(self, faults: CameraFaults | None) -> None:
+        self._faults = faults
+        if faults is not None:
+            self.set_mount_error(faults.mount_error)
+
+    def perceive(self, fields: dict[str, Any]) -> CameraObservation:
+        """What the camera reports for a frame just rendered."""
+        truth = _to_camera_observation(fields)
+        if self._faults is None:
+            return truth
+        rendered_at = self._episode.state["time"]
+        return self._faults.observe(truth, lambda: self._gloss(rendered_at), round(rendered_at * FRAME_RATE))
+
+    def _gloss(self, rendered_at: float) -> NDArray[np.float64]:
+        if self._episode.state["time"] != rendered_at:
+            raise RuntimeError("Read a frame's depth before the next step(). Which surfaces it saw is no longer known.")
+        return self._connection.call("camera_gloss", name=self.name)
 
 
 class RoboCasaSimulator(RobotSimulator):
-    """A RoboCasa365 kitchen task. The seed picks the kitchen, the objects and the robot's place."""
+    """
+    A RoboCasa365 kitchen task. The seed picks the kitchen, the objects, the robot's place and the cameras' errors.
+    With sensor errors, a frame's depth has to be read before the next step().
+    """
 
-    def __init__(self, connection: Connection, task: Task, camera_names: tuple[str, ...]) -> None:
-        self._connection = connection
+    def __init__(
+        self, connection: Connection, task: Task, camera_names: tuple[str, ...], sensors: SensorErrors = NONE
+    ) -> None:
+        self._connection, self._sensors = connection, sensors
         self._episode = Episode(connection)
         self.task = task
         self.chassis = RoboCasaChassis(self._episode)
@@ -245,7 +274,7 @@ class RoboCasaSimulator(RobotSimulator):
     def get_observation(self) -> RobotObservation:
         state = self._episode.state
         cameras: Mapping[str, CameraObservation] = {
-            name: _to_camera_observation(fields) for name, fields in state["cameras"].items()
+            camera.name: camera.perceive(state["cameras"][camera.name]) for camera in self.cameras
         }
         return RobotObservation(
             cameras,
@@ -261,13 +290,24 @@ class RoboCasaSimulator(RobotSimulator):
 
     def reset(self, seed: int) -> tuple[str, RobotObservation]:
         self._episode.forget()
-        return self._episode.call("reset", seed=seed)["instruction"], self.get_observation()
+        instruction = self._episode.call("reset", seed=seed)["instruction"]
+        for camera in self.cameras:
+            faults = None if self._sensors == NONE else CameraFaults(self._sensors, seed, camera.name)
+            camera.set_faults(faults)
+        return instruction, self.get_observation()
 
     def close(self) -> None:
         self._connection.call("close")
 
     def success_time(self) -> float | None:
         return self._episode.state["success_time"]
+
+    def passed_time(self) -> float | None:
+        """
+        The sim_time() when the benchmark's check first passed, however late, or None. Not in the contract, whose
+        success_time() does not tell a late success from none.
+        """
+        return self._episode.state["passed_time"]
 
     def sim_time(self) -> float:
         return self._episode.state["time"]
@@ -283,6 +323,7 @@ class RoboCasaServer(RobotSimulationServer):
     Tasks are those of one of RoboCasa365's task sets: by default "target50", its 50 target tasks, or "pretrain300", those
     it trains on, or "all_tasks". Kitchens and objects come from `split`: "pretrain" has the kitchens RoboCasa trains in,
     and "target" its 10 held-out kitchens.
+    `sensors` sets how wrong the cameras are, by default as a real RealSense on an ordinary mount. NONE makes them exact.
     With `gpu`, cameras render on the NVIDIA GPU, some 80 times faster than on the CPU, with slightly different pixels.
     With `window`, each episode shows on the host's X display, at real time at most. With `video_folder`, each episode is
     written there as an mp4, from behind the robot and from its hand. Neither changes what the robot observes, but the
@@ -297,8 +338,9 @@ class RoboCasaServer(RobotSimulationServer):
         window: bool = False,
         video_folder: Path | None = None,
         task_set: str = "target50",
+        sensors: SensorErrors = REALISTIC,
     ) -> None:
-        self._split, self._camera_size, self._task_set = split, camera_size, task_set
+        self._split, self._camera_size, self._task_set, self._sensors = split, camera_size, task_set, sensors
         docker_arguments = [*(GPU_ARGUMENTS if gpu else ())]
         server_arguments: list[str] = []
         if window:
@@ -402,4 +444,4 @@ class RoboCasaServer(RobotSimulationServer):
             task_set=self._task_set,
         )
         names = ("robot0_agentview_left", "robot0_agentview_right", "robot0_eye_in_hand")
-        return RoboCasaSimulator(self._connection, task, names)
+        return RoboCasaSimulator(self._connection, task, names, self._sensors)

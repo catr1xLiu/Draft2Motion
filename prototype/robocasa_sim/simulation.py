@@ -10,9 +10,14 @@ import motions
 import mujoco
 import numpy as np
 import robocasa  # noqa: F401, registers the environments
+from robocasa.models.fixtures import counter
 from robocasa.utils.dataset_registry import TARGET_TASKS, TASK_SET_REGISTRY
 from robocasa.utils.dataset_registry_utils import get_task_horizon
 from robocasa.utils.env_utils import create_env
+
+# RoboCasa lists the parts of a counter in a set, whose order follows memory addresses. One seed then put objects left of
+# the sink in one process and right of it in the next. Shadowing the builtin in that module keeps the parts in order.
+counter.set = dict.fromkeys
 
 BENCHMARK_RATE = 20  # Hz, at which RoboCasa counts its horizon, updates its fixtures and checks for success
 FRAME_RATE = 30  # Hz, of observations. Set by RobotSimulator.step()
@@ -62,6 +67,17 @@ class Camera:
         mujoco.mju_mat2Quat(self._model.cam_quat[self._id], (actual[:3, :3] @ CAMERA_AXES.T).ravel())
         mujoco.mj_kinematics(self._model, self._data)
         mujoco.mj_camlight(self._model, self._data)
+
+    def gloss(self) -> np.ndarray:
+        """How shiny the surface at each pixel is, 0 to 1: its material's specular strength times its shininess."""
+        kinds, numbers = np.moveaxis(
+            self._sim.render(self._size, self._size, camera_name=self._name, segmentation=True)[::-1], 2, 0
+        )
+        shine = np.clip(self._model.mat_specular, 0.0, 1.0) * np.clip(self._model.mat_shininess, 0.0, 1.0)
+        materials = self._model.geom_matid
+        by_geom = np.where(materials >= 0, shine[materials], 0.0)
+        is_geom = kinds == mujoco.mjtObj.mjOBJ_GEOM
+        return np.where(is_geom, by_geom[np.where(is_geom, numbers, 0)], 0.0).astype(np.float32)
 
     def observe(self, robot: np.ndarray) -> dict[str, np.ndarray]:
         size = self._size
@@ -208,7 +224,7 @@ class Simulation:
         self._motions: dict[int, motions.Motion] = {}
         self._steps = self._frames = 0
         self._cpu_time = 0.0
-        self._success_time: float | None = None
+        self._passed_time: float | None = None
         self._idle_action = np.zeros(self._env.action_dim)
         self._open_views(seed)
         self._ready = True
@@ -266,13 +282,14 @@ class Simulation:
         self._env.cur_time += 1 / BENCHMARK_RATE
         reward, _, _ = self._env._post_action(self._idle_action)
         now = self._steps * self._env.model_timestep
-        if self._success_time is None and reward > 0 and now <= self._time_limit + 1e-9:
-            self._success_time = now
+        if self._passed_time is None and reward > 0:
+            self._passed_time = now
 
     def observe(self) -> dict[str, Any]:
         self._require_ready()
         robot = self._chassis.pose
         data = self._env.sim.data._data
+        in_time = self._passed_time is not None and self._passed_time <= self._time_limit + 1e-9
         return {
             "cameras": {name: camera.observe(robot) for name, camera in self._cameras.items()},
             "manipulator_pose": self._arm.pose,
@@ -282,12 +299,17 @@ class Simulation:
             "motions": {number: motion.status for number, motion in self._motions.items()},
             "time": self._steps * self._env.model_timestep,
             "cpu_time": self._cpu_time,
-            "success_time": self._success_time,
+            "success_time": self._passed_time if in_time else None,
+            "passed_time": self._passed_time,
         }
 
     def observe_camera(self, name: str) -> dict[str, np.ndarray]:
         self._require_ready()
         return self._cameras[name].observe(self._chassis.pose)
+
+    def camera_gloss(self, name: str) -> np.ndarray:
+        self._require_ready()
+        return self._cameras[name].gloss()
 
     def set_mount_error(self, name: str, error: np.ndarray) -> None:
         self._require_ready()
