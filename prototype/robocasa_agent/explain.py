@@ -14,12 +14,13 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
-
-from draft2motion.spatial import Pose
 from geometry import project
 from overlay import BOLD_FONT, FONT
+from PIL import Image, ImageDraw, ImageFont
+from repl import MOVES
 from replay import FRAME_RATE, PANEL_SIZE, Call, Recording, View, replay
+
+from draft2motion.spatial import Pose
 
 LIGHT_UP = 0.25  # s, for a waypoint to appear, while the line to it is painted
 HOLD = 0.25  # s, that a waypoint then stays lit
@@ -193,6 +194,10 @@ THINKING_BEFORE = {
     "observe": "Thinking",
     "query_points": "Thinking before querying points",
     "move_eef": "Thinking before moving",
+    "move_poses": "Thinking before moving",
+    "set_gripper": "Thinking before using the gripper",
+    "move_home": "Thinking before moving home",
+    "get_camera": "Thinking before reading a camera",
     "wait": "Thinking before waiting",
     "end": "Thinking before giving up",
 }
@@ -210,7 +215,7 @@ def video_frames(recording: Recording) -> Iterator[np.ndarray]:
             clock = min(tick / FRAME_RATE, thought + call.thinking)
             yield np.vstack([bar.draw(THINKING_BEFORE[call.tool], clock, simulated), still])
         thought += call.thinking
-        points = points + call.points if call.tool != "move_eef" else []
+        points = points + call.points if call.tool not in {"move_eef", *MOVES} else []
         plan = None
         if call.waypoints:
             duration = len(call.waypoints) * (LIGHT_UP + HOLD)

@@ -14,12 +14,13 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
+from episode import CAMERAS, Episode, plan, target
+from overlay import triad_origin, work_surface_heights
+from repl import MOVES, carry_out
+
 from draft2motion.spatial import Pose
 from draft2motion.types import CameraObservation, Motion, MotionStatus, RobotObservation
 from prototype.robocasa_sim import LEVELS, RoboCasaServer
-
-from episode import CAMERAS, Episode, plan, target
-from overlay import triad_origin, work_surface_heights
 
 FRAME_RATE = 30  # Hz, set by RobotSimulator.step()
 PANEL_SIZE = 640  # px, of each camera in the recording
@@ -176,6 +177,10 @@ def repeat(episode: RepeatedEpisode, simulator: RecordedSimulator, entry: dict[s
         reply = episode.move_eef(arguments)
     elif tool == "wait":
         episode.wait(arguments)
+    elif tool in MOVES and "error" not in entry["reply"]:
+        if tool == "move_poses":
+            call.waypoints = [Pose(np.array(position), np.array(turn)) for position, turn in arguments["waypoints"]]
+        reply = carry_out(episode, tool, arguments)
     call.last_frame = len(simulator.frames) - 1
     check(entry, reply, episode.simulator.sim_time())
     return call

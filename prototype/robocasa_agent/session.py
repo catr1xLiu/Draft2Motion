@@ -10,15 +10,15 @@ import json
 import sys
 import time
 import traceback
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
-from prototype.robocasa_sim import LEVELS, RoboCasaServer
-
 from episode import AFTERMATH, OVERTIME, Episode, write_json
+
+from prototype.robocasa_sim import LEVELS, RoboCasaServer
 
 CALL_LIMITS = {"query_points": 10, "move_eef": 10}  # calls per episode. SYSTEM_PROMPT.md states them too
 MOVE_TARGET = 5  # move_eef calls that the agent is told to aim for. Nothing enforces it
@@ -40,11 +40,15 @@ class Session:
         A call the tool cannot carry out gives `error` instead, and so does one beyond CALL_LIMITS. A call that fails
         before the robot moves does not count toward the limit. The last reply has `episode_summary`.
         """
+        return self.carry_out(tool, arguments, lambda: self._answer(tool, arguments))
+
+    def carry_out(self, tool: str, arguments: dict[str, Any], action: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        """Times and logs `action`, which returns the reply, and ends the episode if it is over then."""
         received = time.time()
         self._first_call = self._first_call or received
         self._number += 1
         try:
-            reply = self._answer(tool, arguments)
+            reply = action()
         except Exception as error:
             reply = {"error": f"{type(error).__name__}: {error}", "trace": traceback.format_exc()[-1500:]}
         replied = time.time()
@@ -117,6 +121,7 @@ def add_episode_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--camera-size", type=int, default=512)
     parser.add_argument("--sensors", choices=LEVELS, default="realistic", help="how wrong the cameras are")
+    parser.add_argument("--attempt", type=int, default=1, help="only recorded. 2 is one that had the hidden help")
     parser.add_argument("--out", type=Path, required=True, help="the run's folder, which must not hold a run yet")
 
 

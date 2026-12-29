@@ -310,6 +310,47 @@ uv run python prototype/robocasa_agent/openai_agent.py --task CloseDrawer --spli
 
 An episode ends after 40 responses at the latest. If the API fails for good, the program exits with an error that says the run does not count.
 
+**Codex, Antigravity or another MCP client**, on its own subscription. The agent acts by writing Python, not by calling a tool per action. `mcp_server.py` offers three tools:
+
+- `readme`: the manual. It is `REPL_PROMPT.md`, with the signatures and docstrings of `robot_api.py` filled in.
+- `start(task, seed)`: the instruction and the first image. After a failed or late first attempt, it starts a second and last one, see below. `scenes.json` has the 5 easy tasks and the 50 evaluation tasks, with their usual seeds.
+- `run_python(code)`: runs a cell in a session that keeps its variables, such as `move_eef(above, grasp)`. The reply has what it printed, the robot's state and an image. The session runs in a `bwrap` sandbox without network, home folder, simulator or earlier runs.
+
+**A second attempt with hidden help.** If the first attempt at one of the 38 tasks that need no driving fails or comes late, the reply invites the agent to call `start` once more. That gives another kitchen, the judge's exact conditions and a photo of the completed state, all from [the journal](../../docs/robocasa-journal/README.md). The agent is not told about this before. `episode.json` has the `attempt`, so score the two separately: a second attempt is not comparable with a first. Attempts are counted per server process, so give each episode its own (`--no-server` for Antigravity).
+
+The limits are 10 cells that query and 10 that move, however many calls each makes. A cell can do more than a tool call could, so scores are not directly comparable with those of the function-calling agents above.
+
+Antigravity, once and then per episode:
+
+```bash
+agy mcp add robocasa -- uv run --project "$PWD" --no-sync --with 'mcp>=2.4,<3' python "$PWD/prototype/robocasa_agent/mcp_server.py"
+mkdir -p ~/robocasa-play && cd ~/robocasa-play      # an empty folder, so that the agent does not read this repository
+agy --no-server --model gemini-4-neon-xhigh -p "Play the task OpenDrawer with the robocasa MCP tools. Call readme first."
+```
+
+Codex, once in `~/.codex/config.toml`, with the repository's path in place of `REPO`:
+
+```toml
+[mcp_servers.robocasa]
+command = "uv"
+args = ["run", "--project", "REPO", "--no-sync", "--with", "mcp>=2.4,<3", "python", "REPO/prototype/robocasa_agent/mcp_server.py"]
+startup_timeout_sec = 60
+tool_timeout_sec = 300
+default_tools_approval_mode = "approve"
+```
+
+and per episode, from an empty folder. The switches take away Codex's own shell, browser and web search:
+
+```bash
+codex exec --skip-git-repo-check -s read-only -m gpt-6.3-astra -c model_reasoning_effort=xhigh -c 'web_search="disabled"' \
+    --disable shell_tool --disable unified_exec --disable view_image --disable apps --disable plugins \
+    --disable multi_agent --disable browser_use --disable computer_use --disable in_app_browser \
+    --disable image_generation --disable goals --disable skill_search \
+    "Play the task OpenDrawer with the robocasa MCP tools. Call readme first."
+```
+
+Antigravity has no such switches here, so check afterwards that the agent used nothing but these tools. Runs are named `mcp_CLIENT_TASK_seedN_attemptN_TIME`; `--label astra_xhigh` at the end of the server's command puts that in place of the client's name. If the client disconnects, the episode ends as a failure, and `summary.json` says why.
+
 **An agent at a shell**, such as Claude Code. It reads `SYSTEM_PROMPT.md`, and makes each tool call with `agent.py`:
 
 ```bash
@@ -324,6 +365,7 @@ Each run folder holds:
 
 - `observations/*.png`: every image the agent saw.
 - `log.jsonl`: every call, with its timestamps and simulated time.
+- `cells.jsonl`, for an MCP client: the Python of every cell, what it printed and which images it returned.
 - `summary.json` and `episode.json`.
 - `conversation.jsonl` and `usage.json`, for an OpenAI model: its responses, and the tokens they cost.
 - `video/TASK_seedN_OUTCOME.mp4`: the episode from behind the robot and from its hand. The outcome is `success`, `TLE` or `failure`.
@@ -349,10 +391,15 @@ It repeats the logged actions in the simulator to recover each frame's camera po
 | `openai_agent.py` | An OpenAI model as the agent |
 | `daemon.py` | A session for an agent at a shell, on a Unix socket |
 | `agent.py` | One tool call to the daemon, that agent's only way to act |
+| `mcp_server.py` | The three tools for an MCP client, and the two attempts at a task |
+| `hidden_help.py` | What a second attempt is told, from `robocasa_judge/judging.json` and the journal's photos |
+| `repl.py`, `repl_worker.py` | The agent's Python session: the host's side with the budget, and the sandbox's side |
+| `robot_api.py` | What that Python can call |
 | `episode.py` | The tools, on the contract's `RobotSimulator` |
 | `geometry.py` | Projection, back-projection, normals, and the `point` / `close_axis` / `twist` orientations |
 | `overlay.py` | The grid, triad, TCP marks and rulers |
 | `replay.py` | Repeats a finished run's logged actions, to record every frame and camera pose |
 | `explain.py` | Draws the explained video from that recording |
-| `SYSTEM_PROMPT.md` | What the agent is told |
+| `SYSTEM_PROMPT.md` | What an agent that calls tools is told |
+| `REPL_PROMPT.md` | What an agent that writes Python is told |
 | `start.sh` | Starts a daemon in the background |

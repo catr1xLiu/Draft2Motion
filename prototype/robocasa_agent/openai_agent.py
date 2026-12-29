@@ -17,10 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from episode import write_json
 from openai import OpenAI, OpenAIError
 from openai.types.responses import Response, ResponseFunctionToolCall
-
-from episode import write_json
 from session import CALL_LIMITS, MOVE_TARGET, Session, add_episode_options, open_session
 
 KEY_FILE = Path.home() / ".openai-api-key"

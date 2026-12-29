@@ -11,11 +11,11 @@ from typing import Any
 
 import cv2
 import numpy as np
+from geometry import aligned, angle_between, query, twisted, with_closing_axis
+from overlay import QueryMark, compose, draw_camera, work_surface_heights
 
 from draft2motion.spatial import Pose
 from draft2motion.types import CameraObservation, Motion, MotionStatus, RobotSimulator
-from geometry import aligned, angle_between, query, twisted, with_closing_axis
-from overlay import QueryMark, compose, draw_camera, work_surface_heights
 
 CAMERAS = {"left": "robot0_agentview_left", "right": "robot0_agentview_right", "hand": "robot0_eye_in_hand"}
 MAX_KEYPOSES = 5  # per move_eef, as in SOLVE

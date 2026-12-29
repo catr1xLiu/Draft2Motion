@@ -7,11 +7,11 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
+from geometry import cloud, project
 from PIL import Image, ImageDraw, ImageFont
 
 from draft2motion.spatial import Pose
 from draft2motion.types import CameraObservation
-from geometry import cloud, project
 
 FONT = "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf"
 BOLD_FONT = "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono-Bold.ttf"
