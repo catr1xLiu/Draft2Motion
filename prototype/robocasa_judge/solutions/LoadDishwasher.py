@@ -1,0 +1,51 @@
+# The top rack is slid out by 22 cm, in front of the counter. Dishes that lie anywhere in it count, once the door is shut.
+low, high = box("dish0")
+rim = np.array([low[0] + 0.006, (low[1] + high[1]) / 2, high[2] - 0.018])
+grip(0.05)
+go(rim + [0, 0, 0.15], DOWN, (1, 0, 0), limit=5)
+go(rim, limit=3)
+grip(0.0)
+by([-0.02, 0, 0.10], limit=2)
+go([0.17, 0.39, 1.05], limit=3)
+go([0.185, 0.39, 0.77], limit=3)
+grip(0.05)
+by([-0.03, 0, 0.30], limit=3)
+
+# The bowl hangs level when the fingers lie flat along its wall. It goes in below the edge of the counter.
+direction, closing = unit([0.75, 0, -0.66]), (0.66, 0, 0.75)
+low, high = box("dish1")
+rim = np.array([low[0] + 0.022, (low[1] + high[1]) / 2, high[2] - 0.016])
+grip(0.025)
+go(rim - 0.12 * direction, tuple(direction), closing, limit=4)
+go(rim, limit=3)
+grip(0.0)
+by([0, 0, 0.08], limit=2)
+go([0.13, 0.53, 1.03], limit=3)
+go([0.09, 0.53, 0.74], limit=3)
+go([0.215, 0.53, 0.735], limit=3)
+grip(0.03)
+by([-0.10, 0, 0.02], limit=2)
+
+# Push the rack in from the front.
+grip(0.0)
+go([0.10, 0.35, 0.72], (1, 0, 0), (0, 0, 1), limit=3)
+go([0.17, 0.35, 0.63], limit=3)
+for x in (0.25, 0.33, 0.41, 0.44):
+    go([x, 0.38, 0.63], limit=2)
+print("rack", touching("dish0"), touching("dish1"))
+photo("LoadDishwasher_inside", [-0.6, 1.0, 1.2], [0.3, 0.45, 0.7], robot=False)
+
+# Swing the door shut by its handle.
+by([-0.25, 0, 0.03], limit=3)
+go([-0.10, 0.30, 0.80], limit=3)
+forward = unit([0.85, 0.5, 0])
+handle = np.array([0.004, 0.456, 0.588])
+go([-0.13, 0.38, 0.60], tuple(forward), (0, 0, 1), limit=4)
+grip(0.05)
+go(handle, limit=3)
+grip(0.0)
+swing("dishwasher_island_group_door_joint", 0.45, 0.3, 0.15, 0.0, limit=4)
+by([0.08, -0.02, -0.02], limit=3)  # it counts as shut within 5% of its range
+grip(0.05)
+by([-0.12, -0.08, 0], limit=2)
+photo("LoadDishwasher", [-0.9, 1.1, 1.2], [0.1, 0.45, 0.6], robot=False)

@@ -1,0 +1,578 @@
+{
+  "ArrangeTea": {
+    "group": "composite_unseen",
+    "instruction": "Pick the kettle from the counter and place it on the tray. Then pick the mug from the cabinet and place it on the tray. Then close the cabinet doors.",
+    "seed": 150,
+    "time_limit_s": 112.5,
+    "solved_in_s": 75.7,
+    "second_seed": 550,
+    "second_solved_in_s": null,
+    "judged": [
+      "The kettle and the mug both touch the tray, each with its centre near the tray's: within 0.35 times the tray's diagonal, which is 16 cm at seed 150.",
+      "Both cabinet doors are shut to within 0.5% of their range, so practically flush.",
+      "The point between the fingertips is more than 25 cm from the mug."
+    ],
+    "differs": "A door left slightly ajar fails, although it looks closed.",
+    "how": "The kettle goes to the far side of the tray, which leaves the near side to the mug. The open doors' outer faces are out of reach, so the hand pulls each door by its free edge until it is nearly shut, and then pushes it from the front."
+  },
+  "BreadSelection": {
+    "group": "composite_unseen",
+    "instruction": "From the different types of pastries on the counter, select a croissant and place it on the cutting board. Then retrieve a jar of jam from the cabinet and place it alongside the croissant on the cutting board.",
+    "seed": 21,
+    "time_limit_s": 97.5,
+    "solved_in_s": 35.65,
+    "second_seed": 221,
+    "second_solved_in_s": null,
+    "judged": [
+      "The croissant and the jam jar both touch the cutting board, each with its centre near the board's: within 0.35 times the board's diagonal.",
+      "The point between the fingertips is more than 25 cm from the croissant."
+    ],
+    "differs": "The hand may still hold the jam: only its distance from the croissant is checked.",
+    "how": "The croissant goes to the far side of the board, so that the hand can set the jam down in front of it."
+  },
+  "CategorizeCondiments": {
+    "group": "composite_unseen",
+    "instruction": "Put the shaker and condiment bottle from the counter next to their counterparts in the cabinet.",
+    "seed": 22,
+    "time_limit_s": 82.5,
+    "solved_in_s": 32.15,
+    "second_seed": 222,
+    "second_solved_in_s": null,
+    "judged": [
+      "The shaker and the bottle are both wholly inside the cabinet.",
+      "Each is within 15 cm of its counterpart, measured horizontally between centres.",
+      "The point between the fingertips is more than 25 cm from both."
+    ],
+    "differs": "Any side of the counterpart counts as next to it, the front included.",
+    "how": "The hand leans forward, so that it holds each item by its top and still fits under the next shelf. Both go in front of their counterparts."
+  },
+  "CloseBlenderLid": {
+    "group": "atomic_seen",
+    "instruction": "Close the lid blender by securely placing the lid on top.",
+    "seed": 15,
+    "time_limit_s": 45.0,
+    "solved_in_s": 13.1,
+    "second_seed": 315,
+    "second_solved_in_s": 15.15,
+    "judged": [
+      "The lid sits on the jar: within 4 cm of its seat and within 7 degrees of level.",
+      "The point between the fingertips is more than 15 cm from the lid."
+    ],
+    "differs": null,
+    "how": "The lid is pushed into the jar while the hand still holds it, because it tilts when dropped."
+  },
+  "CloseFridge": {
+    "group": "atomic_seen",
+    "instruction": "Close the fridge door.",
+    "seed": 26,
+    "time_limit_s": 45.0,
+    "solved_in_s": 16.25,
+    "second_seed": 326,
+    "second_solved_in_s": null,
+    "judged": [
+      "Every door of the fridge compartment is shut to within 0.5% of its range."
+    ],
+    "differs": "The last few millimetres count, so the push has to go on until the door stops.",
+    "how": "The open door points at the robot. The hand goes around its outer edge and pushes it along its arc from outside, near the middle of the door."
+  },
+  "CloseToasterOvenDoor": {
+    "group": "atomic_seen",
+    "instruction": "Close the toaster oven door.",
+    "seed": 27,
+    "time_limit_s": 22.5,
+    "solved_in_s": 15.25,
+    "second_seed": 227,
+    "second_solved_in_s": null,
+    "judged": [
+      "The door is shut to within 0.5% of its range."
+    ],
+    "differs": null,
+    "how": "The door lies flat over the counter's edge. The hand comes from the side, below the door's front edge, lifts it in an arc about its hinge and pushes it shut."
+  },
+  "CoffeeSetupMug": {
+    "group": "atomic_seen",
+    "instruction": "Pick the mug from the counter and place it under the coffee machine dispenser.",
+    "seed": 28,
+    "time_limit_s": 30.0,
+    "solved_in_s": 15.0,
+    "second_seed": 328,
+    "second_solved_in_s": null,
+    "judged": [
+      "The mug's centre is within 4 cm of the point under the spout, measured horizontally, and at the height of the drip tray (within 10 cm).",
+      "The point between the fingertips is more than 25 cm from the mug."
+    ],
+    "differs": "4 cm is about the radius of a mug, so one that looks well placed can fail. An earlier run of the similar PrepareCoffee failed by 0.3 mm. The mug's centre does not include its handle.",
+    "how": "The hand turns so that the mug's handle points at the robot, which keeps the hand clear of the spout."
+  },
+  "CuttingToolSelection": {
+    "group": "composite_unseen",
+    "instruction": "Place the appropriate cutting tool for cutting the eggplant skin on the cutting board.",
+    "seed": 51,
+    "time_limit_s": 60.0,
+    "solved_in_s": 18.8,
+    "second_seed": 351,
+    "second_solved_in_s": null,
+    "judged": [
+      "The right tool touches the cutting board, with its centre near the board's: within 0.35 times the board's diagonal. The peeler is right for eggplant, carrot, cucumber and potato, and the knife for garlic, broccoli and avocado.",
+      "The wrong tool is not on the board.",
+      "The point between the fingertips is more than 25 cm from the cutting board."
+    ],
+    "differs": "The choice is a fixed table in the code. Avocado and broccoli with a knife agree with the instruction's word \"skin\" only loosely.",
+    "how": "Both tools lie in the open drawer. The peeler's handle is thick and tapered, so the fingers must reach the bottom of the drawer near its middle, and go down in small steps so as not to sweep it away."
+  },
+  "HeatKebabSandwich": {
+    "group": "composite_unseen",
+    "instruction": "Pick up the kebab skewer and baguette bread, and place them inside the toaster oven. Close the toaster oven door and start by setting the timer.",
+    "seed": 54,
+    "time_limit_s": 135.0,
+    "solved_in_s": 72.3,
+    "second_seed": 254,
+    "second_solved_in_s": null,
+    "judged": [
+      "The kebab and the baguette both touch a rack of the toaster oven. Lying on the oven's floor does not count.",
+      "The door is less than 90% open.",
+      "The timer is turned to at least 10% of its range."
+    ],
+    "differs": "The instruction asks for a closed door, but one that is half open would pass. The hand may be anywhere.",
+    "how": "The hand can take the kebab off its plate only from steeply above, and can enter the oven only nearly level. So it lays the kebab on the open door first, and takes it again from there. Closed fingers then slip between the door and its handle, lift it, and push it shut."
+  },
+  "KettleBoiling": {
+    "group": "composite_seen",
+    "instruction": "Pick the kettle from the counter and place it on a stove burner. Then turn the burner on.",
+    "seed": 16,
+    "time_limit_s": 75.0,
+    "solved_in_s": 26.2,
+    "second_seed": 216,
+    "second_solved_in_s": null,
+    "judged": [
+      "The kettle touches the stove, with its centre within 15 cm of a burner's centre, measured horizontally.",
+      "The knob of that same burner is on: turned by at least 0.35 rad (20 degrees) from off.",
+      "The point between the fingertips is more than 25 cm from the kettle."
+    ],
+    "differs": "Any burner will do, and the order does not matter.",
+    "how": "The knob is turned first, which keeps the arm away from the kettle on the stove. The kettle's handle is wide, so the fingers open fully and rise in small steps to let go of it."
+  },
+  "LoadDishwasher": {
+    "group": "composite_seen",
+    "instruction": "Pick up the cup and bowl from the counter, place them in the dishwasher, and close the dishwasher door.",
+    "seed": 41,
+    "time_limit_s": 90.0,
+    "solved_in_s": 56.1,
+    "second_seed": 241,
+    "second_solved_in_s": null,
+    "judged": [
+      "Both dishes touch the dishwasher's top rack.",
+      "The door is shut to within 5% of its range."
+    ],
+    "differs": "A dish in the lower rack fails, although the instruction only says \"in the dishwasher\". A door that looked shut failed at 5.1% open, and passed after one more push.",
+    "how": "The bowl hangs level when the fingers lie flat along its wall. Dishes that lie anywhere in the rack count. The hand pushes the rack in from the front and swings the door up by its handle."
+  },
+  "OpenCabinet": {
+    "group": "atomic_seen",
+    "instruction": "Open the cabinet doors.",
+    "seed": 30,
+    "time_limit_s": 52.5,
+    "solved_in_s": 43.75,
+    "second_seed": 230,
+    "second_solved_in_s": null,
+    "judged": [
+      "Both doors are at least 90% open."
+    ],
+    "differs": "A door that stands clearly open at 80% fails.",
+    "how": "Each door is pulled by its handle to about 45 degrees, then pushed wide from the inside. The hand leaves the handle below the door, because the arm shuts it again if it brushes it on the way out."
+  },
+  "OpenDrawer": {
+    "group": "atomic_seen",
+    "instruction": "Open the right drawer.",
+    "seed": 11,
+    "time_limit_s": 37.5,
+    "solved_in_s": 11.9,
+    "second_seed": 311,
+    "second_solved_in_s": null,
+    "judged": [
+      "The drawer is out by at least 95% of its travel (about 32 cm at seed 11)."
+    ],
+    "differs": "\"Right\" is the drawer in front of the robot's right side. The drawer has to come out nearly all the way.",
+    "how": "The hand pulls the drawer straight out by its handle."
+  },
+  "OpenStandMixerHead": {
+    "group": "atomic_seen",
+    "instruction": "Open the stand mixer head.",
+    "seed": 31,
+    "time_limit_s": 22.5,
+    "solved_in_s": 12.5,
+    "second_seed": 231,
+    "second_solved_in_s": null,
+    "judged": [
+      "The head is turned up by more than 99% of its range, which is nearly upright."
+    ],
+    "differs": "A head that is visibly open fails until it reaches its stop.",
+    "how": "A closed hand hooks under the nose of the head and follows its arc to the very end."
+  },
+  "PanTransfer": {
+    "group": "composite_unseen",
+    "instruction": "Pick up the pan and dump the vegetables in it onto the plate. Then return the pan to the stove.",
+    "seed": 25,
+    "time_limit_s": 90.0,
+    "solved_in_s": 36.9,
+    "second_seed": 225,
+    "second_solved_in_s": null,
+    "judged": [
+      "The vegetable touches the plate, with its centre over the plate.",
+      "The pan touches the stove, with its centre within 8 cm of a burner's centre. The centre is that of the pan without its handle.",
+      "The point between the fingertips is more than 25 cm from the pan.",
+      "The gripper has not touched the vegetable at any time in the episode."
+    ],
+    "differs": "Nothing tells the agent that touching the food, even once, makes success impossible for the rest of the episode. Any burner will do.",
+    "how": "The pan is too heavy to hold level by its handle, so the hand grips its rim. It tips the pan over the plate until it is almost upside down, because the lip holds the food back for a long time."
+  },
+  "PickPlaceCounterToCabinet": {
+    "group": "atomic_seen",
+    "instruction": "Pick the salt/pepper shaker from the counter and place it in the cabinet.",
+    "seed": 32,
+    "time_limit_s": 37.5,
+    "solved_in_s": 17.45,
+    "second_seed": 232,
+    "second_solved_in_s": null,
+    "judged": [
+      "The object is wholly inside the cabinet.",
+      "The point between the fingertips is more than 25 cm from the object."
+    ],
+    "differs": "Standing or lying makes no difference.",
+    "how": "The shelf is above the hand's natural height, so the object is held from the front, with the hand level."
+  },
+  "PickPlaceCounterToStove": {
+    "group": "atomic_seen",
+    "instruction": "Pick the bell pepper from the plate and place it in the pan.",
+    "seed": 33,
+    "time_limit_s": 30.0,
+    "solved_in_s": 14.0,
+    "second_seed": 233,
+    "second_solved_in_s": null,
+    "judged": [
+      "The food touches the pan, with its centre within 7 cm of the pan's centre. The centre is that of the pan without its handle.",
+      "The point between the fingertips is more than 25 cm from the food."
+    ],
+    "differs": null,
+    "how": "The food is lowered to just above the middle of the pan before the hand lets go."
+  },
+  "PickPlaceDrawerToCounter": {
+    "group": "atomic_seen",
+    "instruction": "Pick the whisk from the drawer and place it on the counter.",
+    "seed": 34,
+    "time_limit_s": 37.5,
+    "solved_in_s": 24.0,
+    "second_seed": 234,
+    "second_solved_in_s": null,
+    "judged": [
+      "The object touches a counter, any one.",
+      "The point between the fingertips is more than 25 cm from the object."
+    ],
+    "differs": null,
+    "how": "The whisk lies half under the counter. It is pulled out by its handle, turned to lie along the drawer, and then lifted."
+  },
+  "PickPlaceSinkToCounter": {
+    "group": "atomic_seen",
+    "instruction": "Pick the tomato from the sink and place it on the plate located on the counter.",
+    "seed": 14,
+    "time_limit_s": 45.0,
+    "solved_in_s": 16.0,
+    "second_seed": 214,
+    "second_solved_in_s": null,
+    "judged": [
+      "The object touches the plate or bowl that the instruction names, with its centre over the container.",
+      "The container stands on the counter.",
+      "The point between the fingertips is more than 25 cm from the object."
+    ],
+    "differs": null,
+    "how": "The object is taken from above and set down in the middle of the container."
+  },
+  "PickPlaceToasterToCounter": {
+    "group": "atomic_seen",
+    "instruction": "Place the toasted item on a plate.",
+    "seed": 35,
+    "time_limit_s": 30.0,
+    "solved_in_s": 14.8,
+    "second_seed": 235,
+    "second_solved_in_s": 14.15,
+    "judged": [
+      "The toast touches the plate, with its centre over the plate.",
+      "The point between the fingertips is more than 25 cm from the toast."
+    ],
+    "differs": "The instruction says \"a plate\". There is one next to the toaster.",
+    "how": "The slice stands 4 cm out of the slot. A shelf hangs over the toaster, so the hand comes from the front, leaning."
+  },
+  "PortionHotDogs": {
+    "group": "composite_unseen",
+    "instruction": "Place one bun and one sausage from the bowl on each plate.",
+    "seed": 106,
+    "time_limit_s": 112.5,
+    "solved_in_s": 62.8,
+    "second_seed": 406,
+    "second_solved_in_s": 73.1,
+    "judged": [
+      "Each plate has exactly one bun and one sausage: they touch it, with their centres over it.",
+      "The point between the fingertips is more than 25 cm from all four."
+    ],
+    "differs": "Only centres count, so buns and sausages may stick out over the rim.",
+    "how": "The fingers close across the long side of each item, and open just wide enough to fit beside its neighbours."
+  },
+  "PreSoakPan": {
+    "group": "composite_seen",
+    "instruction": "Pick the pan and sponge and place them into the sink. Then turn on the water.",
+    "seed": 37,
+    "time_limit_s": 120.0,
+    "solved_in_s": 51.55,
+    "second_seed": 237,
+    "second_solved_in_s": null,
+    "judged": [
+      "The pan and the sponge are both wholly inside the sink's basin, handle included.",
+      "The water is on.",
+      "The point between the fingertips is more than 25 cm from both."
+    ],
+    "differs": "The part of the sink under the drying rack does not count as the basin. A pan that leans on the rim, or whose handle sticks out, fails.",
+    "how": "The 39 cm pan fits the 44 cm basin only with its handle along the counter. The sponge lies beside the handle."
+  },
+  "PrepareCoffee": {
+    "group": "composite_seen",
+    "instruction": "Pick the mug from the cabinet, place it under the coffee machine dispenser, and press the start button.",
+    "seed": 43,
+    "time_limit_s": 90.0,
+    "solved_in_s": 21.2,
+    "second_seed": 243,
+    "second_solved_in_s": null,
+    "judged": [
+      "The mug's centre is within 4 cm of the point under the spout, measured horizontally, and at the height of the drip tray (within 10 cm).",
+      "The machine is on, which happens when the gripper touches its start button.",
+      "The point between the fingertips is more than 25 cm from the mug.",
+      "The point between the fingertips is more than 15 cm from the start button."
+    ],
+    "differs": "Coffee that pours into the mug is no proof: an earlier run poured, but its mug was 0.3 mm too far out. The mug's centre does not include its handle.",
+    "how": "The mug goes in from the front left, with its handle at the front left of the machine. With the handle straight at the robot, the elbow would have to fold beyond its limit."
+  },
+  "RecycleBottlesByType": {
+    "group": "composite_unseen",
+    "instruction": "Move the plastic bottles in the middle to the plastics group, and the glass bottles in the middle to the glass group.",
+    "seed": 23,
+    "time_limit_s": 142.5,
+    "solved_in_s": 36.7,
+    "second_seed": 323,
+    "second_solved_in_s": null,
+    "judged": [
+      "Each bottle that started in the middle is within 30 cm of one of the two sample bottles of its own group, plastic or glass, measured horizontally between centres.",
+      "All bottles touch the counter.",
+      "The point between the fingertips is more than 25 cm from every bottle."
+    ],
+    "differs": "One of the middle bottles differs from the samples, so its material has to be judged from its look: drinks with alcohol count as glass, all others as plastic. Bottles that have fallen over still count.",
+    "how": "The bottles are carried one at a time, held near the top, to a free spot beside a sample of their group."
+  },
+  "RinseSinkBasin": {
+    "group": "composite_seen",
+    "instruction": "Turn on the sink and manuever the spout to wash all locations of the sink basin.",
+    "seed": 44,
+    "time_limit_s": 67.5,
+    "solved_in_s": 27.15,
+    "second_seed": 244,
+    "second_solved_in_s": null,
+    "judged": [
+      "While the water was on, the spout pointed left, to the middle and right at some moment each. Left and right begin at 30 degrees from the middle."
+    ],
+    "differs": "It is the spout's angle that counts, not where the water lands.",
+    "how": "Closed fingers push the tap's lever sideways from the gap between it and the tap, and then push the spout to both sides."
+  },
+  "ScrubCuttingBoard": {
+    "group": "composite_seen",
+    "instruction": "Pick up the sponge from the counter and clean the cutting board by briefly scrubbing or pressing down on the cutting board. Once finished, release the sponge.",
+    "seed": 45,
+    "time_limit_s": 60.0,
+    "solved_in_s": 19.2,
+    "second_seed": 445,
+    "second_solved_in_s": 12.35,
+    "judged": [
+      "While the gripper held the sponge, the sponge touched the board at 5 or more places that are at least 2 cm apart, and these places span at least 10 cm.",
+      "The point between the fingertips is more than 15 cm from the sponge at the end."
+    ],
+    "differs": "The instruction says that \"briefly scrubbing or pressing down\" is enough. It is not: pressing down in one place always fails.",
+    "how": "The held sponge is pressed lightly on the board and dragged over more than 10 cm, then released."
+  },
+  "SetUpCuttingStation": {
+    "group": "composite_seen",
+    "instruction": "Pick up the knife from the drawer and place it on the cutting board. Then place the meat from the plate to the cutting board.",
+    "seed": 18,
+    "time_limit_s": 120.0,
+    "solved_in_s": 44.75,
+    "second_seed": 418,
+    "second_solved_in_s": null,
+    "judged": [
+      "The meat and the knife both touch the cutting board, each with its centre near the board's: within 0.35 times the board's diagonal.",
+      "The knife is the one in the drawer that is already open at the start.",
+      "The point between the fingertips is more than 25 cm from the knife and from the cutting board."
+    ],
+    "differs": "The instruction does not say which drawer. In five earlier runs, the agent opened a closed drawer, which has no knife that counts. A round wooden plate also looks like a cutting board.",
+    "how": "Only the end of the knife's handle shows. Closed fingers push the drawer's front panel from the inside until the whole knife is free."
+  },
+  "SlideDishwasherRack": {
+    "group": "atomic_seen",
+    "instruction": "Fully slide the top dishwasher rack in.",
+    "seed": 36,
+    "time_limit_s": 22.5,
+    "solved_in_s": 8.45,
+    "second_seed": 236,
+    "second_solved_in_s": null,
+    "judged": [
+      "The top rack is pushed in to within 5% of its travel. If the instruction says \"out\", it is pulled out by at least 95%."
+    ],
+    "differs": null,
+    "how": "The hand reaches over the open door and pushes the front wall of the top rack."
+  },
+  "StackBowlsCabinet": {
+    "group": "composite_seen",
+    "instruction": "Pick up the bowls on the counter and stack them on top of one another in the open cabinet. Place the smaller bowl on top of the larger bowl.",
+    "seed": 19,
+    "time_limit_s": 105.0,
+    "solved_in_s": 40.25,
+    "second_seed": 219,
+    "second_solved_in_s": null,
+    "judged": [
+      "Both bowls are wholly inside the cabinet.",
+      "One bowl touches the other, with its centre over the other.",
+      "The point between the fingertips is more than 25 cm from both bowls."
+    ],
+    "differs": "The instruction wants the smaller bowl on the larger one, but the judge accepts either order.",
+    "how": "A bowl hangs level only when the fingers lie flat along its sloping wall, so the hand leans forward by 41 degrees, which also fits under the next shelf."
+  },
+  "StirVegetables": {
+    "group": "composite_seen",
+    "instruction": "Put the cucumber and lemon in the pot. Retrieve the spatula and lightly stir the vegetables in the pot.",
+    "seed": 40,
+    "time_limit_s": 120.0,
+    "solved_in_s": 58.45,
+    "second_seed": 240,
+    "second_solved_in_s": null,
+    "judged": [
+      "While the gripper holds the spatula, both vegetables are in the pot and moving by more than 0.5 mm per step (1 cm/s), and the spatula touches at least one of them. This has to hold for 5 steps of 0.05 s in all, not necessarily in a row.",
+      "The pot is still on the burner it started on."
+    ],
+    "differs": "Both vegetables have to move at the same time. Stirring one after the other never counts.",
+    "how": "The pot is 20 cm deep, so the spatula points down into it and sweeps around the bottom."
+  },
+  "TurnOffStove": {
+    "group": "atomic_seen",
+    "instruction": "Turn off the rear right burner of the stove.",
+    "seed": 12,
+    "time_limit_s": 37.5,
+    "solved_in_s": 4.9,
+    "second_seed": 212,
+    "second_solved_in_s": null,
+    "judged": [
+      "The knob of the burner that the instruction names is less than 0.35 rad (20 degrees) from off."
+    ],
+    "differs": "The judge accepts the knob before it points straight again. Turning other knobs is not punished.",
+    "how": "The fingers hold the knob from above and turn it back in steps, because they slip a little."
+  },
+  "TurnOnElectricKettle": {
+    "group": "atomic_seen",
+    "instruction": "Press down the lever to turn on the electric kettle.",
+    "seed": 37,
+    "time_limit_s": 22.5,
+    "solved_in_s": 4.85,
+    "second_seed": 237,
+    "second_solved_in_s": null,
+    "judged": [
+      "The lever has been pressed down by at least 95% of its travel."
+    ],
+    "differs": "The switch goes off again by itself after 25 s, but one press is enough to pass.",
+    "how": "The lever sits under the handle, close to the counter. From the front the wrist hits the kettle, so the hand comes in from the handle's side."
+  },
+  "TurnOnMicrowave": {
+    "group": "atomic_seen",
+    "instruction": "Press the start button on the microwave.",
+    "seed": 13,
+    "time_limit_s": 22.5,
+    "solved_in_s": 7.1,
+    "second_seed": 213,
+    "second_solved_in_s": null,
+    "judged": [
+      "The microwave is on, which happens when the gripper touches its start button while the door is closed.",
+      "The point between the fingertips is more than 15 cm from the start button."
+    ],
+    "differs": "Nothing on the microwave shows that it is on.",
+    "how": "The closed fingers touch the button labelled START, then back away."
+  },
+  "TurnOnSinkFaucet": {
+    "group": "atomic_seen",
+    "instruction": "Turn on the sink faucet.",
+    "seed": 38,
+    "time_limit_s": 30.0,
+    "solved_in_s": 8.1,
+    "second_seed": 238,
+    "second_solved_in_s": null,
+    "judged": [
+      "The water is on: the tap's lever is turned by at least 0.40 rad (23 degrees)."
+    ],
+    "differs": "The lever is stiff, and turning it the other way, to change the temperature, does nothing.",
+    "how": "The closed fingers go into the gap between the tap and its lever, pointing forward, and push the lever's tip sideways."
+  },
+  "WaffleReheat": {
+    "group": "composite_unseen",
+    "instruction": "Open the microwave, place the bowl with waffle inside the microwave, then close the microwave door and turn it on.",
+    "seed": 58,
+    "time_limit_s": 202.5,
+    "solved_in_s": 67.45,
+    "second_seed": 258,
+    "second_solved_in_s": null,
+    "judged": [
+      "The waffle touches its bowl, with its centre over the bowl.",
+      "The bowl is wholly inside the microwave.",
+      "The microwave is on, which happens when the gripper touches its start button while the door is closed."
+    ],
+    "differs": "Nothing on the microwave shows that it is on.",
+    "how": "The bowl is held by its right rim, with the hand leaning forward so that the wrist stays outside the microwave. The door is opened and shut by its handle."
+  },
+  "WashFruitColander": {
+    "group": "composite_unseen",
+    "instruction": "Put the colander in the sink, put the banana in the colander, and turn on the sink faucet and pour water over the colander.",
+    "seed": 59,
+    "time_limit_s": 157.5,
+    "solved_in_s": 41.9,
+    "second_seed": 259,
+    "second_solved_in_s": null,
+    "judged": [
+      "Every fruit touches the colander, with its centre over the colander.",
+      "The water is on, and the water falls on the colander: the colander's centre is below the spout, and no further from the water, measured horizontally, than half its diagonal."
+    ],
+    "differs": "The colander does not have to stand in the sink, as long as it is under the running water.",
+    "how": "The colander is carried by its near rim and set down under the spout, then the fruit goes in and the tap is pushed open."
+  },
+  "WashLettuce": {
+    "group": "composite_seen",
+    "instruction": "Wash the lettuce in the sink by running water over it.",
+    "seed": 124,
+    "time_limit_s": 82.5,
+    "solved_in_s": 41.6,
+    "second_seed": 324,
+    "second_solved_in_s": null,
+    "judged": [
+      "The water is on and the lettuce's centre is below the spout, and no further from the water, measured horizontally, than half its diagonal. This has to hold for 25 steps of 0.05 s, so 1.25 s in all."
+    ],
+    "differs": "The instruction does not say that the lettuce may stay in its strainer, or that the strainer may be moved. Both are fine.",
+    "how": "The lettuce is wider than the hand opens, so its strainer is carried instead, held by the near rim. The spout is in the way of the tap's lever, so it is first swung aside."
+  },
+  "WeighIngredients": {
+    "group": "composite_unseen",
+    "instruction": "Pick the honey bottle and place it on the digital scale for weighing, and close the cabinet.",
+    "seed": 60,
+    "time_limit_s": 150.0,
+    "solved_in_s": 66.25,
+    "second_seed": 260,
+    "second_solved_in_s": null,
+    "judged": [
+      "The item touches the digital scale, with its centre near the scale's: within 0.35 times the scale's diagonal, which is 9 cm at seed 60.",
+      "The item stands upright, to within 15 degrees.",
+      "Both cabinet doors are shut to within 0.5% of their range, so practically flush.",
+      "The point between the fingertips is more than 25 cm from the item."
+    ],
+    "differs": "An item that lies on the scale fails, and so does a door left slightly ajar.",
+    "how": "The jar is too wide for the fingers, except at its neck."
+  }
+}

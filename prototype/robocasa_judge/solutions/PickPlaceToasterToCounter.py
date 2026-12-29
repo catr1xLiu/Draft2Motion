@@ -1,0 +1,18 @@
+# The slice stands 4 cm out of the slot. A shelf hangs over the toaster, so the hand comes from the front, leaning.
+# The slice leans over the plate before it is let go.
+toast, plate = where("obj"), where("plate")
+grip(0.06)
+go([toast[0] - 0.12, toast[1], 1.20], (0.85, 0, -0.5), (0, 1, 0))
+go([toast[0], toast[1], 1.128])
+grip(0.0)
+by([-0.03, 0, 0.12])
+print(box("obj"))
+by([-0.25, 0, 0])
+go([plate[0], plate[1] + 0.03, 1.12], (0, -0.6, -0.8), (0, 0.8, -0.6))
+low, high = box("obj")
+by([0, plate[1] - (low[1] + high[1]) / 2, 0.945 - low[2]])
+print(box("obj"))
+grip(0.08)
+by([0, 0.10, 0.25])
+print(box("obj"), OU.check_obj_in_receptacle(env, "obj", "plate"))
+photo("PickPlaceToasterToCounter", [-0.5, 0.5, 1.6], plate + [0.1, 0.05, 0], robot=False)

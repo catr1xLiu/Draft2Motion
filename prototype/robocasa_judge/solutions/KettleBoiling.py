@@ -1,0 +1,26 @@
+# The front right burner and its knob. Turning the knob first keeps the arm away from the kettle on the stove.
+from math import cos, sin
+
+knob = local(data.geom_xpos[model.geom("stove_right_group_knob_front_right_main").id])
+grip(0.05)
+go([0.50, knob[1], 1.20], (1, 0, 0), (0, 1, 0), limit=5)
+go(knob - [0.09, 0, 0], limit=4)
+go(knob, limit=3)
+grip(0.0)
+for angle in (0.4, 0.8, 1.2):  # rad, clockwise for the robot
+    go(knob, (1, 0, 0), (0, cos(angle), -sin(angle)), limit=2)
+grip(0.06)
+by([-0.15, 0, 0.05])
+print(joint("knob_front_right"))
+go([0.40, -0.45, 1.25], DOWN, (0, 1, 0), limit=5)
+go([0.369, -0.52, 1.20], limit=3)
+go([0.369, -0.52, 1.083], limit=3)
+grip(0.0)
+by([0, 0, 0.08], limit=2)
+go([0.363, -0.40, 1.16], limit=3)
+go([0.363, -0.098, 1.16], limit=5)
+by([0, 0, 0.925 - box("obj")[0][2]], limit=3)
+grip(0.08)
+by([0, 0, 0.2])
+go([0.25, -0.4, 1.35], limit=3)
+photo("KettleBoiling", [-0.3, 0.3, 1.6], [0.4, -0.1, 1.0], robot=False)

@@ -1,0 +1,17 @@
+# The judge wants five contact points at least 2 cm apart that span 10 cm, although "briefly pressing down" sounds enough.
+sponge = where("sponge")
+narrow_side = tuple(local_direction(data.xmat[env.obj_body_id["sponge"]].reshape(3, 3)[:, 0]))
+grip(0.08)
+go([sponge[0], sponge[1], 1.05], DOWN, narrow_side, limit=4)
+go([sponge[0], sponge[1], 0.932], limit=3)
+grip(0.0)
+by([0, 0, 0.08], limit=2)
+go([0.28, -0.108, 1.0], limit=3)
+go([0.28, -0.108, 0.934], limit=2)
+for x in (0.32, 0.36, 0.40, 0.44, 0.48):
+    go([x, -0.108, 0.934], limit=2)
+print("contact points", env.board_contact_timer)
+grip(0.08)
+by([0, 0, 0.16], limit=3)
+by([-0.15, 0.05, 0.05], limit=2)
+photo("ScrubCuttingBoard", [-0.4, -0.6, 1.5], [0.4, -0.05, 0.95], robot=False)
