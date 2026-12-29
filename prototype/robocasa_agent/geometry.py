@@ -11,7 +11,8 @@ from draft2motion.spatial import Pose
 from draft2motion.types import CameraObservation
 
 QUERY_PATCH = 2  # px, half the side of the patch whose median depth a query takes
-NORMAL_PATCH = 4  # px, half the side of the patch a surface normal is fitted to
+NORMAL_PATCH = 10  # px, half the side of the patch a surface normal is fitted to, wide enough to average depth noise
+NORMAL_RADIUS = 0.04  # m, how far from the queried point that patch may reach
 
 
 def unit(vector: np.ndarray) -> np.ndarray:
@@ -67,7 +68,7 @@ def query(camera: CameraObservation, pixel: tuple[float, float]) -> tuple[np.nda
 
 
 def surface_normal(camera: CameraObservation, column: int, row: int, point: np.ndarray) -> np.ndarray:
-    """The normal of a plane fitted to the patch's points within 2 cm of the queried point."""
+    """The normal of a plane fitted to the patch's points within NORMAL_RADIUS of the queried point."""
     rows, columns = np.mgrid[
         row - NORMAL_PATCH : row + NORMAL_PATCH + 1, column - NORMAL_PATCH : column + NORMAL_PATCH + 1
     ]
@@ -76,7 +77,7 @@ def surface_normal(camera: CameraObservation, column: int, row: int, point: np.n
     rows, columns = rows[inside], columns[inside]
     depths = camera.depth[rows, columns]
     points = back_project(camera, np.stack([columns, rows], axis=1)[depths > 0], depths[depths > 0])
-    points = points[np.linalg.norm(points - point, axis=1) < 0.02]
+    points = points[np.linalg.norm(points - point, axis=1) < NORMAL_RADIUS]
     if len(points) < 6:
         return -camera.pose.rotation[:, 0]
     normal = np.linalg.svd(points - points.mean(axis=0))[2][2]

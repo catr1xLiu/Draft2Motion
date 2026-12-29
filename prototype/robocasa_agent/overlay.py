@@ -19,7 +19,9 @@ GRID_SPACING = 0.1  # m
 GRID_X = (0.2, 1.3)  # m, forward of the robot, where the grid is drawn
 GRID_Y = (-0.9, 0.9)  # m, to the robot's left
 GRID_TOLERANCE = 0.012  # m, how close the depth must be to the surface for the grid to show there
+GRID_TOLERANCE_GROWTH = 0.02  # m more per m of distance, as the cameras' errors grow
 SURFACE_RANGE = (0.45, 1.3)  # m, of heights where a work surface is looked for
+SURFACE_SPREAD = 0.05  # m, how far one camera's measure of the surface may lie from the other's
 TCP_RADIUS = 7  # px
 RULER_STEP = 32  # px
 COLORS = {
@@ -43,16 +45,27 @@ class QueryMark:
     point: np.ndarray
 
 
-def work_surface_height(cameras: list[CameraObservation]) -> float | None:
-    """The height of the largest horizontal surface in front of the robot, such as a counter top, or None if none shows."""
-    points = np.concatenate([cloud(camera, stride=4) for camera in cameras])
-    ahead = points[(points[:, 0] > GRID_X[0]) & (points[:, 0] < GRID_X[1]) & (np.abs(points[:, 1]) < GRID_Y[1])]
-    heights = ahead[(ahead[:, 2] > SURFACE_RANGE[0]) & (ahead[:, 2] < SURFACE_RANGE[1]), 2]
-    if len(heights) < 200:
-        return None
-    counts, edges = np.histogram(heights, bins=np.arange(SURFACE_RANGE[0], SURFACE_RANGE[1], 0.005))
+def work_surface_heights(cameras: dict[str, CameraObservation]) -> dict[str, float]:
+    """
+    The height of the largest horizontal surface in front of the robot, such as a counter top, as each camera measures
+    it. The cameras agree on which surface that is, but not to the centimetre. Empty if none shows.
+    """
+    heights = {name: heights_ahead(camera) for name, camera in cameras.items()}
+    together = np.concatenate(list(heights.values()))
+    if len(together) < 200:
+        return {}
+    counts, edges = np.histogram(together, bins=np.arange(SURFACE_RANGE[0], SURFACE_RANGE[1], 0.005))
     peak = int(np.argmax(counts))
-    return float(np.median(heights[(heights >= edges[peak]) & (heights < edges[peak + 1])]))
+    shared = float(np.median(together[(together >= edges[peak]) & (together < edges[peak + 1])]))
+    near = {name: own[np.abs(own - shared) < SURFACE_SPREAD] for name, own in heights.items()}
+    return {name: float(np.median(own)) if len(own) >= 50 else shared for name, own in near.items()}
+
+
+def heights_ahead(camera: CameraObservation) -> np.ndarray:
+    """Heights in m of the points in front of the robot, within SURFACE_RANGE."""
+    points = cloud(camera, stride=4)
+    ahead = points[(points[:, 0] > GRID_X[0]) & (points[:, 0] < GRID_X[1]) & (np.abs(points[:, 1]) < GRID_Y[1])]
+    return ahead[(ahead[:, 2] > SURFACE_RANGE[0]) & (ahead[:, 2] < SURFACE_RANGE[1]), 2]
 
 
 class Canvas:
@@ -122,7 +135,7 @@ def on_surface(camera: CameraObservation, pixels: np.ndarray, depths: np.ndarray
     visible = np.zeros(len(pixels), bool)
     index = np.flatnonzero(inside)
     seen = camera.depth[pixels[index, 1].astype(int), pixels[index, 0].astype(int)]
-    visible[index] = np.abs(seen - depths[index]) < GRID_TOLERANCE + 0.01 * depths[index]
+    visible[index] = np.abs(seen - depths[index]) < GRID_TOLERANCE + GRID_TOLERANCE_GROWTH * depths[index]
     return visible
 
 

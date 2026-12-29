@@ -16,10 +16,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parents[2]))
 from draft2motion.spatial import Pose
 from draft2motion.types import CameraObservation, Motion, MotionStatus, RobotObservation
-from prototype.robocasa_sim import RoboCasaServer
+from prototype.robocasa_sim import LEVELS, RoboCasaServer
 
-from episode import CAMERAS, Episode, target
-from overlay import triad_origin, work_surface_height
+from episode import CAMERAS, Episode, plan, target
+from overlay import triad_origin, work_surface_heights
 
 FRAME_RATE = 30  # Hz, set by RobotSimulator.step()
 PANEL_SIZE = 640  # px, of each camera in the recording
@@ -55,11 +55,15 @@ class Call:
 
 @dataclass
 class Recording:
-    """An episode's frames, 1/30 s apart from time 0, and its calls. Positions are in the robot's frame."""
+    """
+    An episode's frames, 1/30 s apart from time 0, and its calls. Positions are in the robot's frame.
+    The frames after the last call show what came of a success, and `verdict` is the title for them.
+    """
 
     instruction: str
     frames: list[dict[str, View]]
     calls: list[Call]
+    verdict: str
 
 
 class RecordedSimulator:
@@ -85,10 +89,12 @@ class RepeatedEpisode(Episode):
     """
 
     logged: list[dict[str, Any]] = []
-    "The feedback of the keyposes still to come in this call"
+    "The feedback of the keyposes still to come in this call, without the home ones, which do not go through `reach`"
     _limit: float | None = None
 
     def reach(self, goal: Pose) -> dict[str, Any]:
+        if not self.logged:
+            return super().reach(goal)
         entry = self.logged.pop(0)
         cut_short = entry["status"] == MotionStatus.INTERRUPTED.name
         self._limit = entry["seconds"] - 0.5 / FRAME_RATE if cut_short else np.inf
@@ -113,10 +119,8 @@ def view(camera: CameraObservation) -> View:
 def triads(episode: Episode) -> dict[str, np.ndarray]:
     """Where the reference axes stood in each shoulder camera's image."""
     cameras = episode.cameras()
-    surface = work_surface_height([cameras["left"], cameras["right"]])
-    if surface is None:
-        return {}
-    origins = {name: triad_origin(cameras[name], surface) for name in ("left", "right")}
+    surfaces = work_surface_heights({name: cameras[name] for name in ("left", "right")})
+    origins = {name: triad_origin(cameras[name], surface) for name, surface in surfaces.items()}
     return {name: origin for name, origin in origins.items() if origin is not None}
 
 
@@ -126,6 +130,17 @@ def planned(start: Pose, keyposes: list[dict[str, Any]]) -> list[Pose]:
         start = target(start, keypose)
         poses.append(start)
     return poses
+
+
+def carried_out(episode: Episode, keyposes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What an earlier version of move_eef did of a call before it refused it at the first invalid keypose."""
+    for count in range(len(keyposes), 0, -1):
+        try:
+            plan(episode.arm.current_pose, episode.home, keyposes[:count])
+        except ValueError:
+            continue
+        return keyposes[:count]
+    return []
 
 
 def check(entry: dict[str, Any], reply: dict[str, Any], sim_time: float) -> None:
@@ -150,9 +165,14 @@ def repeat(episode: RepeatedEpisode, simulator: RecordedSimulator, entry: dict[s
     if tool == "query_points":
         found = entry["reply"].get("points", [])
         call.points = [(point["label"], np.array(point["xyz"])) for point in found if point["xyz"] is not None]
+    elif tool == "move_eef" and "error" in entry["reply"]:
+        if entry["sim_time"] > episode.simulator.sim_time() + TIME_TOLERANCE:
+            valid = carried_out(episode, arguments["keyposes"])
+            call.waypoints = planned(episode.arm.current_pose, valid)
+            episode.move_eef({"keyposes": valid})
     elif tool == "move_eef":
         call.waypoints = planned(episode.arm.current_pose, arguments["keyposes"])
-        episode.logged = list(entry["reply"]["feedback"])
+        episode.logged = [feedback for feedback in entry["reply"]["feedback"] if not feedback.get("home")]
         reply = episode.move_eef(arguments)
     elif tool == "wait":
         episode.wait(arguments)
@@ -161,7 +181,15 @@ def repeat(episode: RepeatedEpisode, simulator: RecordedSimulator, entry: dict[s
     return call
 
 
+def verdict(summary: dict[str, Any]) -> str:
+    if summary.get("passed_time_s") is None:
+        return ""
+    late = f", past the {summary['time_limit_s']:g} s limit (TLE)" if summary["outcome"] == "TLE" else ""
+    return f"Task succeeded at {summary['passed_time_s']:.1f} s{late}"
+
+
 def replay(run: Path) -> Recording:
+    summary = json.loads((run / "summary.json").read_text())
     settings = json.loads((run / "episode.json").read_text())
     entries = [json.loads(line) for line in (run / "log.jsonl").read_text().splitlines()]
     with RoboCasaServer(
@@ -169,15 +197,18 @@ def replay(run: Path) -> Recording:
         camera_size=PANEL_SIZE,
         gpu=True,
         task_set=settings["task_set"],
+        sensors=LEVELS[settings.get("sensors", "none")],  # runs from before the levels had exact cameras
     ) as server:
         loaded = server.load(settings["task"])
         instruction, _ = loaded.reset(settings["seed"])
         simulator = RecordedSimulator(loaded)
-        episode = RepeatedEpisode(simulator, instruction, run)
+        overtime = settings.get("overtime", 2.0)  # what it was before runs recorded it
+        episode = RepeatedEpisode(simulator, instruction, run, overtime)
         calls = []
         replied = entries[0]["t_recv"]
         for entry in entries:
             calls.append(repeat(episode, simulator, entry, entry["t_recv"] - replied))
             replied = entry["t_reply"]
+        episode.linger(summary.get("aftermath_s", 0.0))  # older runs stopped at once
         loaded.close()
-    return Recording(instruction, simulator.frames, calls)
+    return Recording(instruction, simulator.frames, calls, verdict(summary))

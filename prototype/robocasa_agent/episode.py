@@ -15,7 +15,7 @@ import numpy as np
 from draft2motion.spatial import Pose
 from draft2motion.types import CameraObservation, Motion, MotionStatus, RobotSimulator
 from geometry import aligned, angle_between, query, twisted, with_closing_axis
-from overlay import QueryMark, compose, draw_camera, work_surface_height
+from overlay import QueryMark, compose, draw_camera, work_surface_heights
 
 CAMERAS = {"left": "robot0_agentview_left", "right": "robot0_agentview_right", "hand": "robot0_eye_in_hand"}
 MAX_KEYPOSES = 5  # per move_eef, as in SOLVE
@@ -26,15 +26,21 @@ GRIPPER_TIMEOUT = 3.0  # s of simulated time for the fingers to open or close
 FINGER_TRAVEL = 0.08  # m, between the fingers of the open Panda gripper
 EMPTY_GRASP = 0.004  # m, finger gap below which a closed grasp holds nothing
 SMALL_ERROR = 10.0  # mm, below which a stalled move in free space is the controller's steady-state error
-OVERTIME = 2.0  # times the task's time limit, after which the episode stops even without success
+OVERTIME = 1.5  # times the task's time limit, after which the episode stops. A success past the limit is a TLE
+
+AFTERMATH = 3.0  # s that the simulation goes on after a success, for the video to show how things settle
 
 
 class Episode:
-    """The agent's tools, and the record of one episode: an image per call, and the time the simulator spent."""
+    """
+    The agent's tools, and the record of one episode: an image per call, and the time the simulator spent.
+    It ends when the task succeeds, in time or late, or at `overtime` times the time limit.
+    """
 
-    def __init__(self, simulator: RobotSimulator, instruction: str, out: Path) -> None:
-        self.simulator, self.instruction, self.out = simulator, instruction, out
+    def __init__(self, simulator: RobotSimulator, instruction: str, out: Path, overtime: float = OVERTIME) -> None:
+        self.simulator, self.instruction, self.out, self.overtime = simulator, instruction, out, overtime
         self.arm = simulator.manipulators[0]
+        self.home = self.arm.current_pose
         self.marks: list[QueryMark] = []
         self.calls = {"observe": 0, "query_points": 0, "move_eef": 0, "wait": 0}
         self.keyposes = 0
@@ -44,8 +50,22 @@ class Episode:
     def time_limit(self) -> float:
         return self.simulator.task.time_limit
 
+    @property
+    def last_moment(self) -> float:
+        return self.overtime * self.time_limit
+
+    def passed_time(self) -> float | None:
+        """When the task first succeeded, even past its limit. RoboCasaSimulator has this, but the contract does not."""
+        return self.simulator.passed_time()
+
     def finished(self) -> bool:
-        return self.simulator.success_time() is not None or self.simulator.sim_time() >= OVERTIME * self.time_limit
+        return self.passed_time() is not None or self.simulator.sim_time() >= self.last_moment
+
+    def outcome(self) -> str:
+        """success within the time limit, TLE (time limit exceeded) for a success after it, or failure."""
+        if self.simulator.success_time() is not None:
+            return "success"
+        return "failure" if self.passed_time() is None else "TLE"
 
     def cameras(self) -> dict[str, CameraObservation]:
         observations = self.simulator.get_observation().camera_observations
@@ -54,10 +74,10 @@ class Episode:
     def picture(self, tag: str) -> Path:
         """Writes what the agent sees now, and returns its path."""
         cameras = self.cameras()
-        surface = work_surface_height([cameras["left"], cameras["right"]])
+        surfaces = work_surface_heights({name: cameras[name] for name in ("left", "right")})
         tcp = self.arm.current_pose
         panels = [
-            draw_camera(camera, short, tcp, surface, self.marks, hand=short == "hand")
+            draw_camera(camera, short, tcp, surfaces.get(short), self.marks, hand=short == "hand")
             for short, camera in cameras.items()
         ]
         path = self.out / "observations" / f"{tag}.png"
@@ -67,14 +87,19 @@ class Episode:
     def state(self) -> str:
         tcp = self.arm.current_pose
         position, pointing, closing = tcp.translation, tcp.rotation[:, 2], tcp.rotation[:, 0]
-        success = self.simulator.success_time()
+        passed = self.passed_time()
+        now = self.simulator.sim_time()
+        late = (
+            f"\nPAST THE TIME LIMIT: a success now counts only as late. The episode stops at {self.last_moment:.1f} s."
+        )
         return "\n".join(
             [
                 f"TCP position (robot frame, m): {vector(position, 3)}",
                 f"TCP point: {vector(pointing, 2)}, close_axis: {vector(closing, 2)}",
                 f"fingers: {1000 * self.arm.gripper.current_position:.0f} mm apart (fully open {1000 * FINGER_TRAVEL:.0f})",
-                f"sim time: {self.simulator.sim_time():.1f} / {self.time_limit:.1f} s; task success: "
-                + ("no" if success is None else f"yes, at {success:.1f} s"),
+                f"sim time: {now:.1f} / {self.time_limit:.1f} s; task success: "
+                + ("no" if passed is None else f"yes, at {passed:.1f} s")
+                + (late if now > self.time_limit else ""),
             ]
         )
 
@@ -99,6 +124,7 @@ class Episode:
         keyposes = arguments["keyposes"]
         if not 1 <= len(keyposes) <= MAX_KEYPOSES:
             raise ValueError(f"Give 1 to {MAX_KEYPOSES} keyposes, not {len(keyposes)}.")
+        plan(self.arm.current_pose, self.home, keyposes)
         self.marks = []
         goal = self.arm.current_pose
         feedback = []
@@ -120,7 +146,7 @@ class Episode:
         started = self.simulator.sim_time()
         status = self.follow(self.arm.move_to(goal), planned_duration(self.arm.current_pose, goal) + SETTLE_TIME)
         reached = self.arm.current_pose
-        succeeded = status == MotionStatus.INTERRUPTED and self.simulator.success_time() is not None
+        succeeded = status == MotionStatus.INTERRUPTED and self.passed_time() is not None
         result = {
             "status": "TASK_SUCCEEDED" if succeeded else status.name,
             "seconds": round(self.simulator.sim_time() - started, 2),
@@ -138,8 +164,6 @@ class Episode:
         Back to the arm's starting posture, joint by joint. Not in the contract: RoboCasaManipulator.move_home() does it,
         and the contract's straight-line move_to cannot leave a wrist turned against its joint limits.
         """
-        if set(keypose) - {"home", "gripper"}:
-            raise ValueError("A home keypose takes only gripper besides home.")
         started = self.simulator.sim_time()
         status = self.follow(self.arm.move_home(), MOVE_TIMEOUT)
         return {"home": True, "status": status.name, "seconds": round(self.simulator.sim_time() - started, 2)}
@@ -173,18 +197,46 @@ class Episode:
             self.simulator.step()
         return {"waited_s": float(arguments.get("seconds", 1.0))}
 
+    def linger(self, seconds: float) -> None:
+        """Lets the simulation go on after the episode is over, with the arm holding still. The outcome stays."""
+        deadline = self.simulator.sim_time() + seconds
+        while self.simulator.sim_time() < deadline:
+            self.simulator.step()
+
     def summary(self) -> dict[str, Any]:
         success = self.simulator.success_time()
         return {
             "task": self.simulator.task.name,
             "instruction": self.instruction,
+            "outcome": self.outcome(),
             "success": success is not None,
             "success_time_s": success,
+            "passed_time_s": self.passed_time(),
             "time_limit_s": self.time_limit,
             "sim_time_s": round(self.simulator.sim_time(), 2),
             "calls": self.calls,
             "keyposes": self.keyposes,
         }
+
+
+def plan(start: Pose, home: Pose, keyposes: list[dict[str, Any]]) -> list[Pose]:
+    """
+    Where each keypose leads, from the pose `start`. `home` is the pose of the arm's starting posture.
+    Raises ValueError for a keypose that cannot be carried out, so that a bad call is refused before the arm moves.
+    """
+    goals = []
+    for index, keypose in enumerate(keyposes):
+        gripper = keypose.get("gripper", "open")
+        try:
+            if gripper not in ("open", "close") and not 0.0 <= float(gripper) <= FINGER_TRAVEL:
+                raise ValueError(f"gripper is open, close or a width from 0 to {FINGER_TRAVEL} m, not {gripper}.")
+            if keypose.get("home") and set(keypose) - {"home", "gripper"}:
+                raise ValueError("A home keypose takes only gripper besides home.")
+            start = home if keypose.get("home") else target(start, keypose)
+        except (TypeError, ValueError, IndexError) as error:
+            raise ValueError(f"Keypose {index}: {error} Nothing was moved.") from error
+        goals.append(start)
+    return goals
 
 
 def target(previous: Pose, keypose: dict[str, Any]) -> Pose:

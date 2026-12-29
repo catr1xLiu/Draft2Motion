@@ -222,6 +222,10 @@ def video_frames(recording: Recording) -> Iterator[np.ndarray]:
         for index in range(call.first_frame + 1, call.last_frame + 1):
             title = bar.draw("Waiting" if call.tool == "wait" else "Moving", thought, index / FRAME_RATE)
             yield np.vstack([title, panels(recording.frames[index], plan)])
+    for index in range(recording.calls[-1].last_frame + 1, len(recording.frames)):
+        yield np.vstack(
+            [bar.draw(recording.verdict, thought, index / FRAME_RATE), panels(recording.frames[index], None)]
+        )
 
 
 def write_video(recording: Recording, path: Path) -> None:
@@ -240,7 +244,7 @@ def write_video(recording: Recording, path: Path) -> None:
 def explained_path(run: Path) -> Path:
     summary = json.loads((run / "summary.json").read_text())
     seed = json.loads((run / "episode.json").read_text())["seed"]
-    outcome = "success" if summary["success"] else "failure"
+    outcome = summary.get("outcome", "success" if summary["success"] else "failure")  # older runs have no outcome
     return run / "video" / f"{summary['task']}_seed{seed}_{outcome}_explained.mp4"
 
 
