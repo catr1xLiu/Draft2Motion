@@ -13,6 +13,30 @@ type Image = NDArray[np.uint8]
 type DepthMap = NDArray[np.float32]
 """Depth in (H, W), in m along the optical axis. 0 is no reading"""
 
+"""
+TODO Subjected for revisement. 
+Will support force control, so strip away robot controller logic from simulator implementation. 
+
+Communication timing between client <---> server stays the same. step() renames to next() to avoid confusion
+run() -> [observation, ...] returns a sequence of observation during the process. 
+Manipulator now gets follow(trajectory: list[Waypoint]) -> Motion
+"""
+
+class Waypoint(NamedTuple):
+    """
+    A waypoint [p, F|0, τ|0], used to denote a rigid-movement or contact-rich command point in a trajectory.
+    When the robot enters a contact-rich waypoint from rigid-movement, appropriate transition is given.
+    A typical trajectory is like:
+     - [p0, 0, 0] start trajectory at p0
+     - [p1, F1, τ1] moves rigidly to near p1, starts applying force F1 and torque τ1. The arm is allowed to move freely on the **axes of force/torque command**, while being held to p1 in other axes. 
+     - After 0.5~1sec, the arm stops exerting force.
+     - [p2, 0, 0] retracts the arm.
+    """
+
+    pose_command: Pose
+    force_command: Vector3D | None
+    rotation_command: RotationVector | None
+
 
 class MotionStatus(Enum):
     RUNNING = auto()
